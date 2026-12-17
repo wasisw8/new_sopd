@@ -7,7 +7,8 @@
 @php
     $isEdit = (bool) $record;
     $compVal = $record ? ($record->{$meta['company_col']} ?? '') : '';
-    $rekVal = ($record && $meta['rekening_col']) ? ($record->{$meta['rekening_col']} ?? '') : ($rekenings->first()?->kd_rek ?? $meta['default_rek']);
+    $selectedNpwpd = trim((string) old('npwpd', $record->npwpd ?? ''));
+    $rekVal = trim((string) (($record && $meta['rekening_col']) ? ($record->{$meta['rekening_col']} ?? '') : ($rekenings->first()?->kd_rek ?? $meta['default_rek'])));
 @endphp
 
 <div class="page-head">
@@ -25,24 +26,28 @@
 
         <div class="field">
             <label>Pilih Wajib Pajak (NPWPD)</label>
-            <select id="sptpd_npwpd" name="npwpd" class="input" required onchange="fillCompanyFromWp(this)">
-                <option value="">-- Pilih WP --</option>
-                @foreach($companies as $c)
-                    <option value="{{ $c->npwpd_perusahaan }}"
-                        data-nama="{{ $c->nama_perusahaan }}"
-                        data-alamat="{{ $c->alamat_perusahaan }}"
-                        {{ old('npwpd', $record->npwpd ?? '') === $c->npwpd_perusahaan ? 'selected' : '' }}>
-                        {{ $c->npwpd_perusahaan }} — {{ $c->nama_perusahaan }}
-                    </option>
-                @endforeach
-            </select>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+                <input id="sptpd_wp_search" type="search" class="input" placeholder="Cari NPWPD atau nama WP (server-side)..." autocomplete="off" oninput="searchWpServerSide(this.value)">
+                <select id="sptpd_npwpd" name="npwpd" class="input" required onchange="fillCompanyFromWp(this)">
+                    <option value="">-- Pilih WP --</option>
+                    @foreach($companies as $c)
+                        @php $cNpwpd = trim((string) $c->npwpd_perusahaan); @endphp
+                        <option value="{{ $cNpwpd }}"
+                            data-nama="{{ $c->nama_perusahaan }}"
+                            data-alamat="{{ $c->alamat_perusahaan }}"
+                            {{ $selectedNpwpd === $cNpwpd ? 'selected' : '' }}>
+                            {{ $cNpwpd }} — {{ $c->nama_perusahaan }}
+                        </option>
+                    @endforeach
+                </select>
+            </div>
         </div>
 
         <div class="field">
             <label>Kode Rekening Pajak</label>
             <select id="sptpd_rek" name="kd_rek" class="input" onchange="applyTarifFromRek(this)">
                 @forelse($rekenings as $r)
-                    <option value="{{ $r->kd_rek }}" data-tarif="{{ $r->tarif_pajak }}" {{ old('kd_rek', $rekVal) === $r->kd_rek ? 'selected' : '' }}>
+                    <option value="{{ trim((string) $r->kd_rek) }}" data-tarif="{{ $r->tarif_pajak }}" {{ trim((string) old('kd_rek', $rekVal)) === trim((string) $r->kd_rek) ? 'selected' : '' }}>
                         {{ $r->kd_rek }} — {{ $r->nm_rek }} ({{ $r->tarif_pajak }}%)
                     </option>
                 @empty
@@ -111,6 +116,51 @@
 
 @push('scripts')
 <script>
+let wpLookupTimer = null;
+let wpLookupCtrl = null;
+function searchWpServerSide(q) {
+    clearTimeout(wpLookupTimer);
+    const term = (q || '').trim();
+    if (term.length < 2) return;
+    wpLookupTimer = setTimeout(async () => {
+        if (wpLookupCtrl) wpLookupCtrl.abort();
+        wpLookupCtrl = new AbortController();
+        try {
+            const res = await fetch(`{{ route('datatable.lookup', 'wp') }}?q=${encodeURIComponent(term)}`, {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                signal: wpLookupCtrl.signal,
+            });
+            if (!res.ok) return;
+            const json = await res.json();
+            const sel = document.getElementById('sptpd_npwpd');
+            const currentVal = sel.value;
+            const currentOpt = sel.options[sel.selectedIndex];
+            const items = json.items || [];
+            sel.innerHTML = '<option value="">-- Pilih WP (' + items.length + ' hasil) --</option>';
+            let matchedCurrent = false;
+            items.forEach(it => {
+                const opt = document.createElement('option');
+                opt.value = (it.value || '').trim();
+                opt.textContent = it.label || it.value;
+                opt.dataset.nama = it.meta?.nama || '';
+                opt.dataset.alamat = it.meta?.alamat || '';
+                if (opt.value === currentVal) {
+                    opt.selected = true;
+                    matchedCurrent = true;
+                }
+                sel.appendChild(opt);
+            });
+            if (currentVal && !matchedCurrent && currentOpt && currentOpt.value) {
+                sel.insertBefore(currentOpt, sel.options[1] || null);
+                sel.value = currentVal;
+            }
+            if (items.length === 1 && !currentVal) {
+                sel.selectedIndex = 1;
+                fillCompanyFromWp(sel);
+            }
+        } catch (e) { /* aborted */ }
+    }, 280);
+}
 function fillCompanyFromWp(sel) {
     const opt = sel.options[sel.selectedIndex];
     if (!opt || !opt.value) return;

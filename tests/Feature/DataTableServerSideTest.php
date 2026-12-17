@@ -226,4 +226,49 @@ class DataTableServerSideTest extends TestCase
         $csvRes->assertOk();
         $this->assertStringContainsString('text/csv', (string) $csvRes->headers->get('Content-Type'));
     }
+
+    public function test_sptpd_edit_always_preselects_npwpd_outside_top_100_companies(): void
+    {
+        $oldWp = IdentitasPerusahaan::create([
+            'npwpd_perusahaan' => '5.05.0000123.09.01',
+            'nama_perusahaan' => 'PT. SEDJAHTERA INDO AGRO',
+            'alamat_perusahaan' => 'DSN. SEDOYA, DESA HIBUN, KECAMATAN PARINDU',
+            'status_aktip' => 'AKTIF',
+        ]);
+
+        // Create 105 newer companies so $oldWp falls outside limit(100)
+        for ($i = 1; $i <= 105; $i++) {
+            IdentitasPerusahaan::create([
+                'npwpd_perusahaan' => sprintf('5.05.999%04d.01.01', $i),
+                'nama_perusahaan' => "WP Baru {$i}",
+                'alamat_perusahaan' => 'Sanggau',
+                'status_aktip' => 'AKTIF',
+            ]);
+        }
+
+        // Create SPTPD Listrik for the older WP
+        $this->actingAs($this->admin)->post('/pendataan/sptpd/LIS', [
+            'npwpd' => $oldWp->npwpd_perusahaan,
+            'nama_perusahaan' => $oldWp->nama_perusahaan,
+            'alamat' => $oldWp->alamat_perusahaan,
+            'tgl_diterima' => '2025-10-10',
+            'masa_pajak1' => '2025-09-01',
+            'masa_pajak2' => '2025-09-30',
+            'pemakaian' => 70584,
+            'tarif_kwh' => 892,
+            'omset' => 62960928,
+            'tarif' => 10,
+            'jml_bayar' => 6296093,
+        ])->assertRedirect();
+
+        $sptpd = \App\Models\SptpdListrik::orderByDesc('id')->firstOrFail();
+
+        $editRes = $this->actingAs($this->admin)->get("/pendataan/sptpd/LIS/{$sptpd->id}/edit");
+        $editRes->assertOk();
+        $html = $editRes->getContent();
+        $this->assertMatchesRegularExpression(
+            '/<option[^>]*value="5\.05\.0000123\.09\.01"[^>]*selected/s',
+            $html
+        );
+    }
 }

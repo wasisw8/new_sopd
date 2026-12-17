@@ -40,7 +40,14 @@ class PenetapanController extends Controller
 
         $selected = null;
         if ($request->filled('sptpd')) {
-            $selected = $this->sptpdService->getDetailForNota((string) $request->get('sptpd'));
+            $selectedNo = trim((string) $request->get('sptpd'));
+            $selected = $this->sptpdService->getDetailForNota($selectedNo);
+            if (! $unassessedSptpd->contains(fn ($sp) => trim((string) $sp->no_sptpd) === $selectedNo)) {
+                $selectedModel = Sptpd::with(['perusahaan', 'children'])->where('no_sptpd', $selectedNo)->first();
+                if ($selectedModel) {
+                    $unassessedSptpd->prepend($selectedModel);
+                }
+            }
         }
 
         return view('penetapan.nota-create', [
@@ -91,7 +98,11 @@ class PenetapanController extends Controller
         $pendingNotas = NotaHitung::with('children')->where('status', 0)->orderByDesc('id')->limit(100)->get();
         $selectedNota = null;
         if ($request->filled('nota')) {
-            $selectedNota = NotaHitung::with('children')->where('no_nota', $request->get('nota'))->first();
+            $selectedNotaNo = trim((string) $request->get('nota'));
+            $selectedNota = NotaHitung::with('children')->where('no_nota', $selectedNotaNo)->first();
+            if ($selectedNota && ! $pendingNotas->contains(fn ($n) => trim((string) $n->no_nota) === $selectedNotaNo)) {
+                $pendingNotas->prepend($selectedNota);
+            }
         }
 
         return view('penetapan.skpd-create', [

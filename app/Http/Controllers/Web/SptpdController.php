@@ -113,11 +113,34 @@ class SptpdController extends Controller
         $meta = SptpdRegistry::get($kode);
         $record = $this->sptpdService->findById($kode, $id);
 
+        $companies = IdentitasPerusahaan::select(['npwpd_perusahaan', 'nama_perusahaan', 'alamat_perusahaan'])
+            ->orderByDesc('id')
+            ->limit(100)
+            ->get();
+
+        // Ensure the record's own WP is always present in the select options (even outside top 100 of 16k+/million rows)
+        $currentNpwpd = trim((string) ($record->npwpd ?? ''));
+        if ($currentNpwpd !== '' && ! $companies->contains(fn ($c) => trim((string) $c->npwpd_perusahaan) === $currentNpwpd)) {
+            $currentWp = IdentitasPerusahaan::select(['npwpd_perusahaan', 'nama_perusahaan', 'alamat_perusahaan'])
+                ->where('npwpd_perusahaan', $currentNpwpd)
+                ->first();
+
+            if (! $currentWp) {
+                $currentWp = (object) [
+                    'npwpd_perusahaan' => $currentNpwpd,
+                    'nama_perusahaan' => (string) ($record->{$meta['company_col']} ?? ''),
+                    'alamat_perusahaan' => (string) ($record->alamat ?? ''),
+                ];
+            }
+
+            $companies->prepend($currentWp);
+        }
+
         return view('pendataan.form', [
             'kode' => $kode,
             'meta' => $meta,
             'record' => $record,
-            'companies' => IdentitasPerusahaan::select(['npwpd_perusahaan', 'nama_perusahaan', 'alamat_perusahaan'])->orderByDesc('id')->limit(100)->get(),
+            'companies' => $companies,
             'rekenings' => MasterRekening::where('jns_pajak', $meta['kode_pajak'])->orderBy('kd_rek')->get(),
             'kecamatan' => SopdCache::kecamatan(),
         ]);
