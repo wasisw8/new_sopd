@@ -8,8 +8,14 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="{{ asset('css/clarvo.css') }}">
-    <script src="{{ asset('js/clarvo.js') }}"></script>
+    @php
+        $vCss = @filemtime(public_path('css/clarvo.css')) ?: 1;
+        $vJs = @filemtime(public_path('js/clarvo.js')) ?: 1;
+        $vDt = @filemtime(public_path('js/clarvo-datatable.js')) ?: 1;
+    @endphp
+    <link rel="stylesheet" href="{{ asset('css/clarvo.css') }}?v={{ $vCss }}">
+    <script src="{{ asset('js/clarvo.js') }}?v={{ $vJs }}"></script>
+    <script src="{{ asset('js/clarvo-datatable.js') }}?v={{ $vDt }}"></script>
     @stack('styles')
 </head>
 <body>

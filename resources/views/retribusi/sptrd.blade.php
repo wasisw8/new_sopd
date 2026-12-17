@@ -7,39 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Pendataan Retribusi Daerah (SPTRD)</h1>
-        <p class="page-sub">Surat Pemberitahuan Terutang Retribusi Daerah (`sptrd`).</p>
+        <p class="page-sub">Server-side DataTable (`sptrd`) pendataan retribusi daerah.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('sptrd-modal')">+ Input SPTRD</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr><th>No. SPTRD</th><th>NPWPD</th><th>Tanggal</th><th style="text-align:right;">Jumlah (Rp)</th><th>Status</th><th style="text-align:right;">Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_sptrd }}</strong></td>
-                        <td>{{ $row->npwpd }}</td>
-                        <td>{{ $row->tanggal }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->jumlah) }}</td>
-                        <td><span class="badge {{ (int)$row->status === 1 ? 'badge-good' : 'badge-warn' }}">{{ (int)$row->status === 1 ? 'Sudah SKRD' : 'Baru' }}</span></td>
-                        <td style="text-align:right;">
-                            <form method="POST" action="{{ route('retribusi.sptrd.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus SPTRD ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada SPTRD.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-sptrd"></div>
 </div>
 
 <div id="sptrd-modal" class="modal-backdrop">
@@ -64,3 +38,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-sptrd', {
+    url: @json(route('datatable.query', 'sptrd')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari No. SPTRD / NPWPD…',
+    columns: [
+        { label: 'No. SPTRD', sort: 'no_sptrd', render: r => `<strong>${ClarvoDataTable.esc(r.no_sptrd)}</strong>` },
+        { label: 'NPWPD', field: 'npwpd' },
+        { label: 'Tanggal', sort: 'tanggal', field: 'tanggal' },
+        { label: 'Jumlah (Rp)', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.jumlah_fmt)}</strong>` },
+        { label: 'Status', render: r => `<span class="badge ${r.status === 1 ? 'badge-good' : 'badge-warn'}">${r.status === 1 ? 'Sudah SKRD' : 'Baru'}</span>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus SPTRD ini?') }
+    ]
+});
+</script>
+@endpush

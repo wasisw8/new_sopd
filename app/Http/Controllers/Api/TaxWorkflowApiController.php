@@ -11,7 +11,9 @@ use App\Models\Register;
 use App\Models\Skpd;
 use App\Models\Sspd;
 use App\Services\AssessmentService;
+use App\Services\DataTableService;
 use App\Services\PaymentService;
+use App\Services\SopdCache;
 use App\Services\SopdNumberingService;
 use App\Services\SptpdRegistry;
 use App\Services\SptpdService;
@@ -25,16 +27,32 @@ class TaxWorkflowApiController extends Controller
         private readonly SopdNumberingService $numbering,
         private readonly SptpdService $sptpdService,
         private readonly AssessmentService $assessment,
-        private readonly PaymentService $paymentService
+        private readonly PaymentService $paymentService,
+        private readonly DataTableService $dt
     ) {
+    }
+
+    private function fastApiPage($query, Request $request, string $table): JsonResponse
+    {
+        $perPage = min(100, max(1, (int) $request->get('per_page', 25)));
+        $rows = $query->simplePaginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows->items(),
+            'meta' => [
+                'current_page' => $rows->currentPage(),
+                'per_page' => $rows->perPage(),
+                'has_more' => $rows->hasMorePages(),
+                'total' => $this->dt->fastTableCount($table),
+            ],
+        ]);
     }
 
     // === Register & Wajib Pajak ===
     public function registerIndex(Request $request): JsonResponse
     {
-        $rows = Register::orderByDesc('id')->paginate(25);
-
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage(Register::orderByDesc('id'), $request, 'register');
     }
 
     public function registerStore(Request $request): JsonResponse
@@ -112,10 +130,9 @@ class TaxWorkflowApiController extends Controller
         return response()->json(['success' => true, 'message' => 'Register disetujui.', 'data' => $perusahaan]);
     }
 
-    public function pemilikIndex(): JsonResponse
+    public function pemilikIndex(Request $request): JsonResponse
     {
-        $rows = IdentitasPemilik::orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage(IdentitasPemilik::orderByDesc('id'), $request, 'identitas_pemilik');
     }
 
     public function pemilikStore(Request $request): JsonResponse
@@ -144,11 +161,12 @@ class TaxWorkflowApiController extends Controller
         $q = trim((string) $request->get('q', ''));
         $query = IdentitasPerusahaan::orderByDesc('id');
         if ($q !== '') {
-            $query->where('npwpd_perusahaan', 'like', "%{$q}%")->orWhere('nama_perusahaan', 'like', "%{$q}%");
+            $looksCode = (bool) preg_match('/^[0-9A-Za-z.\-]+$/', $q) && preg_match('/\d/', $q);
+            $query->where('npwpd_perusahaan', 'like', $looksCode ? "{$q}%" : "%{$q}%")
+                ->orWhere('nama_perusahaan', 'like', "%{$q}%");
         }
-        $rows = $query->paginate(25);
 
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage($query, $request, 'identitas_perusahaan');
     }
 
     public function perusahaanStore(Request $request): JsonResponse
@@ -183,10 +201,9 @@ class TaxWorkflowApiController extends Controller
         return response()->json(['success' => true, 'data' => $wp], 201);
     }
 
-    public function pengukuhanIndex(): JsonResponse
+    public function pengukuhanIndex(Request $request): JsonResponse
     {
-        $rows = Pengukuhan::orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage(Pengukuhan::orderByDesc('id'), $request, 'pengukuhan');
     }
 
     public function pengukuhanStore(Request $request): JsonResponse
@@ -272,10 +289,9 @@ class TaxWorkflowApiController extends Controller
     }
 
     // === Nota Hitung & SKPD ===
-    public function notaIndex(): JsonResponse
+    public function notaIndex(Request $request): JsonResponse
     {
-        $rows = NotaHitung::with('children')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage(NotaHitung::with('children')->orderByDesc('id'), $request, 'nota_hitung');
     }
 
     public function notaStore(Request $request): JsonResponse
@@ -299,10 +315,9 @@ class TaxWorkflowApiController extends Controller
         return response()->json(['success' => true, 'message' => 'Nota Hitung dihapus.']);
     }
 
-    public function skpdIndex(): JsonResponse
+    public function skpdIndex(Request $request): JsonResponse
     {
-        $rows = Skpd::with('children')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage(Skpd::with('children')->orderByDesc('id'), $request, 'skpd');
     }
 
     public function skpdStore(Request $request): JsonResponse
@@ -325,10 +340,9 @@ class TaxWorkflowApiController extends Controller
     }
 
     // === SSPD & Host-to-Host Bank Billing ===
-    public function sspdIndex(): JsonResponse
+    public function sspdIndex(Request $request): JsonResponse
     {
-        $rows = Sspd::with('details')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage(Sspd::with('details')->orderByDesc('id'), $request, 'sspd');
     }
 
     public function sspdStore(Request $request): JsonResponse

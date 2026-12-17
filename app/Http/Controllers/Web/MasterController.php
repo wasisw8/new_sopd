@@ -14,6 +14,7 @@ use App\Models\MenuByModul;
 use App\Models\MenuModul;
 use App\Models\TargetPajak;
 use App\Models\TarifReklame;
+use App\Services\SopdCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -136,23 +137,11 @@ class MasterController extends Controller
     public function index(Request $request, string $resource): View
     {
         $cfg = $this->resourceConfig($resource);
-        $modelClass = $cfg['model'];
-        $search = trim((string) $request->get('q', ''));
-
-        $query = $modelClass::query()->orderBy($cfg['orderBy']);
-        if ($search !== '') {
-            $query->where(function ($w) use ($cfg, $search) {
-                foreach ($cfg['searchCols'] as $col) {
-                    $w->orWhere($col, 'like', "%{$search}%");
-                }
-            });
-        }
 
         return view('master.resource', [
             'resource' => $resource,
             'cfg' => $cfg,
-            'rows' => $query->paginate(15)->withQueryString(),
-            'search' => $search,
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
@@ -175,6 +164,7 @@ class MasterController extends Controller
 
         $modelClass = $cfg['model'];
         $modelClass::create($validated);
+        SopdCache::flushMaster($resource);
 
         return redirect()->route('master.resource', $resource)->with('success', $cfg['title'] . ' berhasil ditambahkan.');
     }
@@ -191,6 +181,7 @@ class MasterController extends Controller
         $modelClass = $cfg['model'];
         $record = $modelClass::findOrFail($id);
         $record->update($validated);
+        SopdCache::flushMaster($resource);
 
         return redirect()->route('master.resource', $resource)->with('success', $cfg['title'] . ' berhasil diperbarui.');
     }
@@ -200,6 +191,7 @@ class MasterController extends Controller
         $cfg = $this->resourceConfig($resource);
         $modelClass = $cfg['model'];
         $modelClass::findOrFail($id)->delete();
+        SopdCache::flushMaster($resource);
 
         return redirect()->route('master.resource', $resource)->with('success', 'Data berhasil dihapus.');
     }
@@ -241,6 +233,7 @@ class MasterController extends Controller
             'nm_modul' => strtoupper($data['nm_modul']),
             'menu' => implode('|', $data['menus'] ?? ['A']),
         ]);
+        SopdCache::flushMenuModul($id);
 
         return redirect()->route('master.groups.index')->with('success', 'Hak akses group diperbarui.');
     }
@@ -255,17 +248,9 @@ class MasterController extends Controller
     // === User Accounts ===
     public function users(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $query = Admin::with('modul')->orderBy('id');
-        if ($search !== '') {
-            $query->where('username', 'like', "%{$search}%")
-                ->orWhere('nama', 'like', "%{$search}%");
-        }
-
         return view('master.users', [
-            'users' => $query->paginate(15)->withQueryString(),
             'groups' => MenuModul::orderBy('id_modul')->get(),
-            'search' => $search,
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 

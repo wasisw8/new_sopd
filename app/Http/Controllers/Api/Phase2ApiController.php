@@ -18,6 +18,7 @@ use App\Models\SuratTegur;
 use App\Models\SuratTegur2;
 use App\Models\SuratTegur3;
 use App\Models\SuratTegur4;
+use App\Services\DataTableService;
 use App\Services\PenagihanService;
 use App\Services\RealisasiStsService;
 use App\Services\ReportService;
@@ -31,15 +32,32 @@ class Phase2ApiController extends Controller
         private readonly PenagihanService $penagihan,
         private readonly RetribusiService $retribusi,
         private readonly RealisasiStsService $stsService,
-        private readonly ReportService $reports
+        private readonly ReportService $reports,
+        private readonly DataTableService $dt
     ) {
     }
 
-    // === STPD ===
-    public function stpdIndex(): JsonResponse
+    private function fastApiPage($query, Request $request, string $table): JsonResponse
     {
-        $rows = Stpd::with('children')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        $perPage = min(100, max(1, (int) $request->get('per_page', 25)));
+        $rows = $query->simplePaginate($perPage);
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows->items(),
+            'meta' => [
+                'current_page' => $rows->currentPage(),
+                'per_page' => $rows->perPage(),
+                'has_more' => $rows->hasMorePages(),
+                'total' => $this->dt->fastTableCount($table),
+            ],
+        ]);
+    }
+
+    // === STPD ===
+    public function stpdIndex(Request $request): JsonResponse
+    {
+        return $this->fastApiPage(Stpd::with('children')->orderByDesc('id'), $request, 'stpd');
     }
 
     public function stpdStore(Request $request): JsonResponse
@@ -64,16 +82,17 @@ class Phase2ApiController extends Controller
     }
 
     // === Ketetapan Lanjutan ===
-    public function ketetapanIndex(string $jenis): JsonResponse
+    public function ketetapanIndex(Request $request, string $jenis): JsonResponse
     {
-        $rows = match (strtolower($jenis)) {
-            'skpdkb' => Skpdkb::orderByDesc('id')->paginate(25),
-            'skpdkbt' => Skpdkbt::orderByDesc('id')->paginate(25),
-            'skpdlb' => Skpdlb::orderByDesc('id')->paginate(25),
-            'skpdn' => Skpdn::orderByDesc('id')->paginate(25),
+        $jenis = strtolower($jenis);
+        $query = match ($jenis) {
+            'skpdkb' => Skpdkb::orderByDesc('id'),
+            'skpdkbt' => Skpdkbt::orderByDesc('id'),
+            'skpdlb' => Skpdlb::orderByDesc('id'),
+            'skpdn' => Skpdn::orderByDesc('id'),
             default => abort(404),
         };
-        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+        return $this->fastApiPage($query, $request, $jenis);
     }
 
     public function ketetapanStore(Request $request, string $jenis): JsonResponse
@@ -140,10 +159,9 @@ class Phase2ApiController extends Controller
     }
 
     // === Retribusi ===
-    public function sptrdIndex(): JsonResponse
+    public function sptrdIndex(Request $request): JsonResponse
     {
-        $rows = Sptrd::with('children')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items()]);
+        return $this->fastApiPage(Sptrd::with('children')->orderByDesc('id'), $request, 'sptrd');
     }
 
     public function sptrdStore(Request $request): JsonResponse
@@ -152,10 +170,9 @@ class Phase2ApiController extends Controller
         return response()->json(['success' => true, 'data' => $this->retribusi->createSptrd(array_merge($request->all(), $data), $request->user()->username)], 201);
     }
 
-    public function skrdIndex(): JsonResponse
+    public function skrdIndex(Request $request): JsonResponse
     {
-        $rows = Skrd::with('children')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items()]);
+        return $this->fastApiPage(Skrd::with('children')->orderByDesc('id'), $request, 'skrd');
     }
 
     public function skrdStore(Request $request): JsonResponse
@@ -164,10 +181,9 @@ class Phase2ApiController extends Controller
         return response()->json(['success' => true, 'data' => $this->retribusi->createSkrd(array_merge($request->all(), $data), $request->user()->username)], 201);
     }
 
-    public function ssrdIndex(): JsonResponse
+    public function ssrdIndex(Request $request): JsonResponse
     {
-        $rows = Ssrd::with('details')->orderByDesc('id')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items()]);
+        return $this->fastApiPage(Ssrd::with('details')->orderByDesc('id'), $request, 'ssrd');
     }
 
     public function ssrdStore(Request $request): JsonResponse
@@ -177,10 +193,9 @@ class Phase2ApiController extends Controller
     }
 
     // === Realisasi STS ===
-    public function stsIndex(): JsonResponse
+    public function stsIndex(Request $request): JsonResponse
     {
-        $rows = Hsts::with('details')->orderByDesc('tglsts')->paginate(25);
-        return response()->json(['success' => true, 'data' => $rows->items()]);
+        return $this->fastApiPage(Hsts::with('details')->orderByDesc('tglsts'), $request, 'hsts');
     }
 
     public function stsStore(Request $request): JsonResponse

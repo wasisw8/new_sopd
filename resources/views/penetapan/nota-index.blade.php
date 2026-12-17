@@ -7,62 +7,42 @@
 <div class="page-head">
     <div>
         <h1>Nota Hitung Pajak (NHP)</h1>
-        <p class="page-sub">Verifikasi dasar pengenaan, tarif, denda, dan bunga dari SPTPD sebelum menerbitkan SKPD.</p>
+        <p class="page-sub">Server-side DataTable (`nota_hitung`) — cepat meski puluhan ribu hingga jutaan baris.</p>
     </div>
     <div class="head-actions">
-        <form method="GET" style="display:flex; gap:8px;">
-            <input type="text" name="q" value="{{ $search }}" class="input" placeholder="Cari No. Nota / SPTPD / NPWPD…" style="width:240px;">
-            <button type="submit" class="btn">Cari</button>
-        </form>
         <a href="{{ route('penetapan.nota.create') }}" class="btn btn-primary">+ Buat Nota Hitung</a>
     </div>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>No. Nota Hitung</th>
-                    <th>No. SPTPD</th>
-                    <th>Wajib Pajak</th>
-                    <th>Jenis</th>
-                    <th style="text-align:right;">Total Ketetapan</th>
-                    <th>Status</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_nota }}</strong><div style="font-size:11px; color:var(--muted);">{{ $row->tgl }}</div></td>
-                        <td>{{ $row->sptpd }}</td>
-                        <td>{{ $row->nama_perusahaan }}<div style="font-size:11px; color:var(--muted);">{{ $row->npwpd }}</div></td>
-                        <td><span class="badge badge-info">{{ $row->nama_sptpd }}</span></td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->jumlah) }}</td>
-                        <td>
-                            @if((int)$row->status === 1)
-                                <span class="badge badge-good">Sudah SKPD</span>
-                            @else
-                                <span class="badge badge-warn">Menunggu SKPD</span>
-                            @endif
-                        </td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            @if((int)$row->status === 0)
-                                <a href="{{ route('penetapan.skpd.create', ['nota' => $row->no_nota]) }}" class="btn btn-sm btn-good">Terbitkan SKPD →</a>
-                            @endif
-                            <form method="POST" action="{{ route('penetapan.nota.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus Nota Hitung ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:24px;">Belum ada Nota Hitung.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-nota"></div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-nota', {
+    url: @json(route('datatable.query', 'nota-hitung')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari No. Nota / SPTPD / NPWPD / Nama…',
+    filterPills: {
+        key: 'status',
+        items: [
+            { value: '', label: 'Semua' },
+            { value: '0', label: 'Menunggu SKPD' },
+            { value: '1', label: 'Sudah SKPD' }
+        ]
+    },
+    columns: [
+        { label: 'No. Nota Hitung', sort: 'no_nota', render: r => `<strong>${ClarvoDataTable.esc(r.no_nota)}</strong><div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.tgl)}</div>` },
+        { label: 'No. SPTPD', field: 'sptpd' },
+        { label: 'Wajib Pajak', render: r => `${ClarvoDataTable.esc(r.nama_perusahaan)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.npwpd)}</div>` },
+        { label: 'Jenis', render: r => `<span class="badge badge-info">${ClarvoDataTable.esc(r.nama_sptpd)}</span>` },
+        { label: 'Total Ketetapan', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.jumlah_fmt)}</strong>` },
+        { label: 'Status', sort: 'status', render: r => `<span class="badge ${r.status === 1 ? 'badge-good' : 'badge-warn'}">${r.status === 1 ? 'Sudah SKPD' : 'Menunggu SKPD'}</span>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => (r.status === 0 ? `<a href="${ClarvoDataTable.esc(r.skpd_url)}" class="btn btn-sm btn-good">Terbitkan SKPD →</a> ` : '') + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus Nota Hitung ini?') }
+    ]
+});
+</script>
+@endpush

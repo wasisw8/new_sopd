@@ -7,45 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Surat Pengukuhan Wajib Pajak</h1>
-        <p class="page-sub">Penerbitan dan cetak Surat Pengukuhan Wajib Pajak Daerah (`pengukuhan`).</p>
+        <p class="page-sub">Server-side DataTable (`pengukuhan`) beserta cetak surat resmi.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('ukuh-modal')">+ Terbitkan Pengukuhan</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>No. Pengukuhan</th>
-                    <th>NPWPD</th>
-                    <th>Nama Usaha</th>
-                    <th>Kewajiban Pajak</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_ukuh }}</strong></td>
-                        <td>{{ $row->npwpd }}</td>
-                        <td>{{ $row->nama }}<div style="font-size:11px; color:var(--muted);">{{ $row->alamat }}</div></td>
-                        <td>{{ $row->kewajiban }}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('pendaftaran.pengukuhan.print', $row->id) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('pendaftaran.pengukuhan.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus surat pengukuhan ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="5" style="text-align:center; color:var(--muted); padding:24px;">Belum ada surat pengukuhan.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-pengukuhan"></div>
 </div>
 
 <div id="ukuh-modal" class="modal-backdrop">
@@ -71,3 +39,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-pengukuhan', {
+    url: @json(route('datatable.query', 'pengukuhan')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari No. Pengukuhan / NPWPD / Nama…',
+    columns: [
+        { label: 'No. Pengukuhan', sort: 'no_ukuh', render: r => `<strong>${ClarvoDataTable.esc(r.no_ukuh)}</strong>` },
+        { label: 'NPWPD', sort: 'npwpd', field: 'npwpd' },
+        { label: 'Nama Usaha', render: r => `${ClarvoDataTable.esc(r.nama)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.alamat)}</div>` },
+        { label: 'Kewajiban Pajak', field: 'kewajiban' },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus surat pengukuhan ini?') }
+    ]
+});
+</script>
+@endpush

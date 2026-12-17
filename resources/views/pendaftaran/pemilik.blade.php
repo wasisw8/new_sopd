@@ -7,53 +7,15 @@
 <div class="page-head">
     <div>
         <h1>Identitas Pemilik Usaha</h1>
-        <p class="page-sub">Master data pemilik / penanggung jawab Wajib Pajak (`identitas_pemilik`).</p>
+        <p class="page-sub">Server-side DataTable (`identitas_pemilik`) untuk pengelolaan data pemilik usaha.</p>
     </div>
     <div class="head-actions">
-        <form method="GET" style="display:flex; gap:8px;">
-            <input type="text" name="q" value="{{ $search }}" class="input" placeholder="Cari NPWPD / Nama / NIK…" style="width:230px;">
-            <button type="submit" class="btn">Cari</button>
-        </form>
         <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('pemilik-create-modal')">+ Tambah Pemilik</button>
     </div>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>NPWPD Pemilik</th>
-                    <th>Nama Pemilik</th>
-                    <th>Identitas (NIK)</th>
-                    <th>Alamat</th>
-                    <th>HP</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->npwpd_pemilik }}</strong></td>
-                        <td>{{ $row->nama_pemilik }}</td>
-                        <td>{{ $row->jns_identitas }} · {{ $row->no_identitas }}</td>
-                        <td>{{ $row->alamat_pemilik }}</td>
-                        <td>{{ $row->hp ?? '-' }}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <button type="button" class="btn btn-sm" onclick='openPemilikEdit(@json($row))'>Edit</button>
-                            <form method="POST" action="{{ route('pendaftaran.pemilik.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus pemilik ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada data pemilik.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-pemilik"></div>
 </div>
 
 <div id="pemilik-create-modal" class="modal-backdrop">
@@ -98,14 +60,32 @@
 
 @push('scripts')
 <script>
-function openPemilikEdit(r) {
+const pemilikMap = {};
+function openPemilikEditById(id) {
+    const r = pemilikMap[id];
+    if (!r) return;
     document.getElementById('pemilik-edit-form').action = @json(url('pendaftaran/pemilik')) + '/' + r.id;
-    document.getElementById('pe_nik').value = r.no_identitas ?? '';
+    document.getElementById('pe_nik').value = r.no_identitas === '-' ? '' : (r.no_identitas ?? '');
     document.getElementById('pe_nama').value = r.nama_pemilik ?? '';
     document.getElementById('pe_alamat').value = r.alamat_pemilik ?? '';
-    document.getElementById('pe_hp').value = r.hp ?? '';
+    document.getElementById('pe_hp').value = r.hp === '-' ? '' : (r.hp ?? '');
     document.getElementById('pe_email').value = r.email ?? '';
     ClarvoUI.openModal('pemilik-edit-modal');
 }
+
+ClarvoDataTable.mount('#dt-pemilik', {
+    url: @json(route('datatable.query', 'pemilik')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari NPWPD Pemilik / Nama / NIK…',
+    columns: [
+        { label: 'NPWPD Pemilik', sort: 'npwpd_pemilik', render: r => { pemilikMap[r.id] = r; return `<strong>${ClarvoDataTable.esc(r.npwpd_pemilik)}</strong>`; } },
+        { label: 'Nama Pemilik', sort: 'nama_pemilik', field: 'nama_pemilik' },
+        { label: 'Identitas (NIK)', render: r => `${ClarvoDataTable.esc(r.jns_identitas)} · ${ClarvoDataTable.esc(r.no_identitas)}` },
+        { label: 'Alamat', field: 'alamat_pemilik' },
+        { label: 'HP', field: 'hp' },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<button type="button" class="btn btn-sm" onclick="openPemilikEditById(${r.id})">Edit</button> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus pemilik ini?') }
+    ]
+});
 </script>
 @endpush

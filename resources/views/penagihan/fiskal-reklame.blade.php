@@ -7,40 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Surat Keterangan Fiskal Pajak Reklame</h1>
-        <p class="page-sub">Penerbitan surat keterangan lunas pajak reklame sebagai syarat perizinan pemasangan.</p>
+        <p class="page-sub">Server-side DataTable (`fiskal_reklame`) bukti lunas pajak reklame.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('fsk-modal')">+ Terbitkan Fiskal</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr><th>No. Fiskal</th><th>No. SSPD</th><th>No. SKPD</th><th>NPWPD</th><th style="text-align:right;">Nominal Lunas</th><th style="text-align:right;">Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_fiskal }}</strong></td>
-                        <td>{{ $row->no_sspd }}</td>
-                        <td>{{ $row->no_skpd }}</td>
-                        <td>{{ $row->npwpd }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->jumlah) }}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('penagihan.fiskal.print', $row->id) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('penagihan.fiskal.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus Fiskal ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada surat fiskal reklame.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-fiskal"></div>
 </div>
 
 <div id="fsk-modal" class="modal-backdrop">
@@ -64,3 +37,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-fiskal', {
+    url: @json(route('datatable.query', 'fiskal-reklame')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari No. Fiskal / SSPD / SKPD / NPWPD…',
+    columns: [
+        { label: 'No. Fiskal', sort: 'no_fiskal', render: r => `<strong>${ClarvoDataTable.esc(r.no_fiskal)}</strong>` },
+        { label: 'No. SSPD', field: 'no_sspd' },
+        { label: 'No. SKPD', field: 'no_skpd' },
+        { label: 'NPWPD', field: 'npwpd' },
+        { label: 'Nominal Lunas', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.jumlah_fmt)}</strong>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus Fiskal ini?') }
+    ]
+});
+</script>
+@endpush

@@ -6,8 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Services\ReportService;
 use App\Services\SptpdRegistry;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class LaporanController extends Controller
 {
@@ -40,15 +40,17 @@ class LaporanController extends Controller
         return view('laporan.print', ['report' => $report]);
     }
 
-    public function export(Request $request, string $slug): Response
+    public function export(Request $request, string $slug): StreamedResponse
     {
         $report = $this->reports->build($slug, $request->all());
-        $csv = $this->reports->toCsv($report);
         $filename = $slug . '-' . date('Ymd-His') . '.csv';
 
-        return response($csv, 200, [
+        return response()->streamDownload(function () use ($report) {
+            $out = fopen('php://output', 'w');
+            $this->reports->writeCsvToStream($out, $report);
+            fclose($out);
+        }, $filename, [
             'Content-Type' => 'text/csv; charset=UTF-8',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
         ]);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\SopdCache;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Support\Facades\Hash;
@@ -25,9 +26,25 @@ class Admin extends Authenticatable
         'app' => 'integer',
     ];
 
+    private ?array $cachedMenuCodes = null;
+    private ?MenuModul $resolvedModul = null;
+    private bool $modulLoaded = false;
+
     public function modul(): BelongsTo
     {
         return $this->belongsTo(MenuModul::class, 'id_modul', 'id_modul');
+    }
+
+    private function cachedModul(): ?MenuModul
+    {
+        if (! $this->modulLoaded) {
+            $this->resolvedModul = $this->relationLoaded('modul')
+                ? $this->getRelation('modul')
+                : SopdCache::menuModul($this->id_modul);
+            $this->modulLoaded = true;
+        }
+
+        return $this->resolvedModul;
     }
 
     /**
@@ -52,22 +69,25 @@ class Admin extends Authenticatable
      */
     public function permittedMenuCodes(): array
     {
-        $modul = $this->modul;
-        if (! $modul || empty($modul->menu)) {
-            return [];
+        if ($this->cachedMenuCodes !== null) {
+            return $this->cachedMenuCodes;
         }
 
-        return array_values(array_unique(array_filter(explode('|', $modul->menu))));
+        $modul = $this->cachedModul();
+        if (! $modul || empty($modul->menu)) {
+            return $this->cachedMenuCodes = [];
+        }
+
+        return $this->cachedMenuCodes = array_values(array_unique(array_filter(explode('|', $modul->menu))));
     }
 
     public function isSuperAdmin(): bool
     {
-        $modul = $this->modul;
         if (in_array((string) $this->id_modul, ['1', '4'], true)) {
             return true;
         }
 
-        $name = strtoupper((string) ($modul?->nm_modul ?? ''));
+        $name = strtoupper((string) ($this->cachedModul()?->nm_modul ?? ''));
         return in_array($name, ['ADMIN', 'ADMINISTRATOR'], true);
     }
 

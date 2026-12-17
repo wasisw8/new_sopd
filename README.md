@@ -32,7 +32,10 @@ Migrasi sistem pajak daerah **SOPD / SIMPATDA Sanggau** dari CodeIgniter 2 ke **
 10. **Realisasi Anggaran & STS / Bend-17 (`/realisasi/*`)** *(Tahap 2)*
    - Pengelolaan RKA (`trdrka`) serta penerbitan & cetak STS / Bend-17 (`hsts`, `dsts`, `trhkasin_pkd`, `trdkasin_pkd`) dari kumpulan SSPD.
 11. **Pusat Laporan & Ekspor Excel/PDF (`/laporan/*`)** *(Tahap 2)*
-   - 8 laporan terstruktur (Realisasi SSPD, Target vs Realisasi APBD, Ketetapan SKPD, Tunggakan & Piutang, Daftar WP BK-06, Rekon Bank & STS, Penagihan, Retribusi) dengan cetak PDF dan ekspor CSV siap Excel.
+    - 8 laporan terstruktur (Realisasi SSPD, Target vs Realisasi APBD, Ketetapan SKPD, Tunggakan & Piutang, Daftar WP BK-06, Rekon Bank & STS, Penagihan, Retribusi) dengan cetak PDF dan ekspor CSV siap Excel.
+12. **Server-Side DataTable Skala Jutaan Data (`/datatable/{entity}` & `/datatable/lookup/{type}`)**
+    - Seluruh 20 halaman tabel utama (Pendaftaran, 9 SPTPD, Nota Hitung, SKPD, SSPD, Penagihan, Retribusi, Realisasi/STS, Master Data, Users) menggunakan `ClarvoDataTable` AJAX server-side tanpa `COUNT(*)` penuh.
+    - Estimasi total baris O(1) via `INFORMATION_SCHEMA.TABLES.TABLE_ROWS` (ter-cache 60 detik), paginasi **N+1 peek** (`LIMIT N+1`), pencarian *Smart Index* / *Prefix Cepat* (320ms debounce + `AbortController`), sorting kolom server-side, serta migrasi indeks performa MariaDB (`2026_01_01_000008_add_sopd_performance_indexes.php`).
 
 ---
 

@@ -965,3 +965,68 @@ table.ctable tbody tr:last-child td { border-bottom: none; }
   body { background: #fff !important; color: #000 !important; }
   .no-print { display: none !important; }
 }
+
+/* ==========================================================================
+   Clarvo Server-Side DataTable
+   ========================================================================== */
+.dt-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.dt-bar-left, .dt-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.dt-search { width: 260px; max-width: 100%; }
+.dt-mode { width: auto; min-width: 145px; font-size: var(--fs-xs); padding: 7px 10px; }
+.dt-perpage { width: auto; min-width: 96px; font-size: var(--fs-xs); padding: 7px 10px; }
+
+.dt-progress {
+  height: 3px;
+  width: 100%;
+  border-radius: 999px;
+  overflow: hidden;
+  background: transparent;
+  margin-bottom: 6px;
+}
+.dt-progress-bar {
+  height: 100%;
+  width: 35%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  transform: translateX(-120%);
+  opacity: 0;
+}
+.dt-progress.is-loading { background: var(--line); }
+.dt-progress.is-loading .dt-progress-bar {
+  opacity: 1;
+  animation: dtSlide 1s infinite ease-in-out;
+}
+@keyframes dtSlide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(320%); }
+}
+
+.dt-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: none;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  font-weight: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.dt-sort-btn:hover, .dt-sort-btn.is-sorted { color: var(--accent); }
+.dt-sort-ico { font-size: 11px; opacity: 0.7; }
+

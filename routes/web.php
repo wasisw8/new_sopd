@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Web\AuthController;
 use App\Http\Controllers\Web\DashboardController;
+use App\Http\Controllers\Web\DataTableController;
 use App\Http\Controllers\Web\LaporanController;
 use App\Http\Controllers\Web\MasterController;
 use App\Http\Controllers\Web\PembayaranController;
@@ -26,6 +27,10 @@ Route::middleware('auth')->group(function () {
     // Clarvo Overview Dashboard
     Route::get('/', [DashboardController::class, 'index']);
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // Server-Side DataTable & Fast Lookup Endpoints (million-row ready)
+    Route::get('/datatable/lookup/{type}', [DataTableController::class, 'lookup'])->name('datatable.lookup');
+    Route::get('/datatable/{entity}', [DataTableController::class, 'query'])->name('datatable.query');
 
     // Settings & API Explorer
     Route::prefix('settings')->name('settings.')->group(function () {

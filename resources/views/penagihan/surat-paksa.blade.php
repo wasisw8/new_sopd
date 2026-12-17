@@ -7,40 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Surat Paksa Penagihan Pajak</h1>
-        <p class="page-sub">Tindakan penagihan lanjutan setelah Surat Teguran I–III tidak diindahkan (`surat_paksa`).</p>
+        <p class="page-sub">Server-side DataTable (`surat_paksa`) penagihan lanjutan.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('paksa-modal')">+ Terbitkan Surat Paksa</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr><th>No. Surat Paksa</th><th>Ref. SKPD</th><th>Ref. Teguran</th><th>Penerima</th><th>Tanggal</th><th style="text-align:right;">Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->nomor }}</strong></td>
-                        <td>{{ $row->no_sk }}</td>
-                        <td>{{ $row->no_surat_tegur }}</td>
-                        <td>{{ $row->penerima }}<div style="font-size:11px; color:var(--muted);">{{ $row->alamat_penerima }}</div></td>
-                        <td>{{ $row->tanggal }}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('penagihan.paksa.print', $row->id_surat_paksa) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('penagihan.paksa.destroy', $row->id_surat_paksa) }}" style="display:inline;" onsubmit="return confirm('Hapus Surat Paksa ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada Surat Paksa.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-paksa"></div>
 </div>
 
 <div id="paksa-modal" class="modal-backdrop">
@@ -67,3 +40,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-paksa', {
+    url: @json(route('datatable.query', 'surat-paksa')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari No. Surat Paksa / SKPD / Penerima…',
+    columns: [
+        { label: 'No. Surat Paksa', sort: 'nomor', render: r => `<strong>${ClarvoDataTable.esc(r.nomor)}</strong>` },
+        { label: 'Ref. SKPD', field: 'no_sk' },
+        { label: 'Ref. Teguran', field: 'no_surat_tegur' },
+        { label: 'Penerima', render: r => `${ClarvoDataTable.esc(r.penerima)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.alamat_penerima)}</div>` },
+        { label: 'Tanggal', sort: 'tanggal', field: 'tanggal' },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus Surat Paksa ini?') }
+    ]
+});
+</script>
+@endpush

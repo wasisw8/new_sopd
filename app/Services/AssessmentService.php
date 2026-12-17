@@ -81,6 +81,7 @@ class AssessmentService
             ]);
 
             Sptpd::where('no_sptpd', $detail['no_sptpd'])->update(['status' => 1]);
+            SopdCache::flushAnalytics();
 
             return $nota->load('children');
         });
@@ -95,6 +96,7 @@ class AssessmentService
             }
             NhpChild::where('no_nota', $nota->no_nota)->delete();
             $nota->delete();
+            SopdCache::flushAnalytics();
         });
     }
 
@@ -157,6 +159,7 @@ class AssessmentService
             }
 
             $nota->update(['status' => 1]);
+            SopdCache::flushAnalytics();
 
             return $skpd->load('children');
         });
@@ -171,6 +174,7 @@ class AssessmentService
             }
             SkpdChild::where('skpd', $skpd->no_skpd)->delete();
             $skpd->delete();
+            SopdCache::flushAnalytics();
         });
     }
 }

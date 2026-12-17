@@ -11,7 +11,7 @@
 <div class="page-head">
     <div>
         <h1>Penagihan — {{ $labels[$level] }}</h1>
-        <p class="page-sub">Penerbitan dan cetak surat pemberitahuan serta surat teguran bertahap (Teguran I, II, dan III).</p>
+        <p class="page-sub">Server-side DataTable untuk surat pemberitahuan dan teguran I–III.</p>
     </div>
     <div class="head-actions">
         <div class="seg-pills">
@@ -24,41 +24,7 @@
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>No. Surat</th>
-                    <th>Tanggal</th>
-                    <th>NPWPD</th>
-                    <th>Ref. SKPD / Jenis</th>
-                    <th style="text-align:right;">Total Tunggakan</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_teguran }}</strong></td>
-                        <td>{{ $row->tgl_surat }}</td>
-                        <td>{{ $row->npwpd }}<div style="font-size:11px; color:var(--muted);">{{ $row->pemilik_pimpinan ?? '-' }}</div></td>
-                        <td>{{ $row->no_skpd ?? ($row->jenis_pajak ?? '-') }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->total ?? 0) }}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('penagihan.teguran.print', [$level, $row->id_surat_tegur]) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('penagihan.teguran.destroy', [$level, $row->id_surat_tegur]) }}" style="display:inline;" onsubmit="return confirm('Hapus surat ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada {{ $labels[$level] }}.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-teguran"></div>
 </div>
 
 <div id="teg-modal" class="modal-backdrop">
@@ -91,3 +57,22 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-teguran', {
+    url: @json(route('datatable.query', 'teguran')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    filters: { level: @json($level) },
+    searchPlaceholder: 'Cari No. Surat / NPWPD / SKPD…',
+    columns: [
+        { label: 'No. Surat', sort: 'no_teguran', render: r => `<strong>${ClarvoDataTable.esc(r.no_teguran)}</strong>` },
+        { label: 'Tanggal', sort: 'tgl_surat', field: 'tgl_surat' },
+        { label: 'NPWPD', render: r => `${ClarvoDataTable.esc(r.npwpd)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.pemilik)}</div>` },
+        { label: 'Ref. SKPD / Jenis', field: 'ref_col' },
+        { label: 'Total Tunggakan', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.total_fmt)}</strong>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus surat ini?') }
+    ]
+});
+</script>
+@endpush

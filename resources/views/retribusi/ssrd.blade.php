@@ -7,40 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Surat Setoran Retribusi Daerah (SSRD)</h1>
-        <p class="page-sub">Pencatatan pembayaran retribusi daerah dari SKRD (`ssrd`, `pembayaran_ret`).</p>
+        <p class="page-sub">Server-side DataTable (`ssrd`) penerimaan retribusi daerah.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('ssrd-modal')">+ Catat Pembayaran SSRD</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr><th>No. SSRD</th><th>No. SKRD</th><th>Wajib Retribusi</th><th>Kanal</th><th style="text-align:right;">Total Setoran</th><th style="text-align:right;">Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_ssrd }}</strong><div style="font-size:11px; color:var(--muted);">{{ $row->tanggal }}</div></td>
-                        <td>{{ $row->nomor }}</td>
-                        <td>{{ $row->nama_perusahaan }}<div style="font-size:11px; color:var(--muted);">{{ $row->npwpd }}</div></td>
-                        <td><span class="badge {{ $row->pembayaran === '2' ? 'badge-good' : 'badge-info' }}">{{ $row->pembayaran === '2' ? 'Bank H2H' : 'Loket' }}</span></td>
-                        <td style="text-align:right; font-weight:800;">{{ \App\Support\FormatHelper::rupiah($row->total_setoran) }}</td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('retribusi.ssrd.print', $row->id) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('retribusi.ssrd.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Batalkan SSRD ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Batal</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada SSRD.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-ssrd"></div>
 </div>
 
 <div id="ssrd-modal" class="modal-backdrop">
@@ -69,3 +42,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-ssrd', {
+    url: @json(route('datatable.query', 'ssrd')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari No. SSRD / SKRD / NPWPD / Nama…',
+    columns: [
+        { label: 'No. SSRD', sort: 'no_ssrd', render: r => `<strong>${ClarvoDataTable.esc(r.no_ssrd)}</strong><div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.tanggal)}</div>` },
+        { label: 'No. SKRD', field: 'nomor' },
+        { label: 'Wajib Retribusi', render: r => `${ClarvoDataTable.esc(r.nama_perusahaan)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.npwpd)}</div>` },
+        { label: 'Kanal', render: r => `<span class="badge badge-info">${ClarvoDataTable.esc(r.channel_label)}</span>` },
+        { label: 'Total Setoran', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.total_fmt)}</strong>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Batalkan SSRD ini?', null, 'Batal') }
+    ]
+});
+</script>
+@endpush

@@ -20,9 +20,7 @@ class RealisasiStsController extends Controller
 
     public function anggaranIndex(): View
     {
-        return view('realisasi.anggaran', [
-            'rows' => Trdrka::orderByDesc('id')->paginate(15),
-        ]);
+        return view('realisasi.anggaran');
     }
 
     public function anggaranStore(Request $request): RedirectResponse
@@ -59,8 +57,7 @@ class RealisasiStsController extends Controller
     public function stsIndex(): View
     {
         return view('realisasi.sts', [
-            'rows' => Hsts::with('details')->orderByDesc('tglsts')->paginate(15),
-            'recentSspd' => Sspd::orderByDesc('id')->limit(30)->get(),
+            'recentSspd' => Sspd::select('id', 'no_sspd', 'nama_perusahaan', 'setoran', 'tanggal')->orderByDesc('id')->limit(30)->get(),
         ]);
     }
 

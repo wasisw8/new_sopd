@@ -7,55 +7,15 @@
 <div class="page-head">
     <div>
         <h1>Surat Tagihan Pajak Daerah (STPD)</h1>
-        <p class="page-sub">Penerbitan tagihan sanksi administrasi bunga/denda (2%/bulan, maksimal 48%) atas keterlambatan pembayaran SKPD.</p>
+        <p class="page-sub">Server-side DataTable (`stpd`) dengan perhitungan sanksi keterlambatan otomatis 2%/bulan.</p>
     </div>
     <div class="head-actions">
-        <form method="GET" style="display:flex; gap:8px;">
-            <input name="q" value="{{ $search }}" class="input" placeholder="Cari No. STPD / SKPD / WP…" style="width:230px;">
-            <button type="submit" class="btn">Cari</button>
-        </form>
         <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('stpd-modal')">+ Terbitkan STPD</button>
     </div>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>No. STPD</th>
-                    <th>Ref. SKPD</th>
-                    <th>Wajib Pajak</th>
-                    <th>Jatuh Tempo</th>
-                    <th style="text-align:right;">Tagihan / Sanksi</th>
-                    <th>Status</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_stpd }}</strong><div style="font-size:11px; color:var(--muted);">{{ $row->tanggal }}</div></td>
-                        <td>{{ $row->no_skpd }}</td>
-                        <td>{{ $row->nama }}<div style="font-size:11px; color:var(--muted);">{{ $row->npwpd }}</div></td>
-                        <td>{{ $row->tanggal_tempo }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->jumlah) }}</td>
-                        <td><span class="badge {{ (int)$row->status === 1 ? 'badge-good' : 'badge-warn' }}">{{ (int)$row->status === 1 ? 'Lunas' : 'Aktif' }}</span></td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('penagihan.stpd.print', $row->id) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('penagihan.stpd.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus STPD ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:24px;">Belum ada data STPD.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-stpd"></div>
 </div>
 
 <div id="stpd-modal" class="modal-backdrop">
@@ -82,3 +42,23 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-stpd', {
+    url: @json(route('datatable.query', 'stpd')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari No. STPD / SKPD / NPWPD / Nama…',
+    columns: [
+        { label: 'No. STPD', sort: 'no_stpd', render: r => `<strong>${ClarvoDataTable.esc(r.no_stpd)}</strong><div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.tanggal)}</div>` },
+        { label: 'Ref. SKPD', field: 'no_skpd' },
+        { label: 'Wajib Pajak', render: r => `${ClarvoDataTable.esc(r.nama)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.npwpd)}</div>` },
+        { label: 'Jatuh Tempo', field: 'tanggal_tempo' },
+        { label: 'Tagihan / Sanksi', sort: 'jumlah', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.jumlah_fmt)}</strong>` },
+        { label: 'Status', render: r => `<span class="badge ${r.status === 1 ? 'badge-good' : 'badge-warn'}">${r.status === 1 ? 'Lunas' : 'Aktif'}</span>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus STPD ini?') }
+    ]
+});
+</script>
+@endpush

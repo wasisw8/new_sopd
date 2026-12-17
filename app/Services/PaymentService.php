@@ -29,15 +29,26 @@ class PaymentService
             return [];
         }
 
-        $skpds = Skpd::with('children')
-            ->where('status', 0)
-            ->where(function ($w) use ($q) {
-                $w->where('no_skpd', 'like', "%{$q}%")
-                    ->orWhere('no_sptpd', 'like', "%{$q}%")
-                    ->orWhere('npwpd', 'like', "%{$q}%")
+        $isBillingCode = (bool) preg_match('/^\d{10,}$/', $q);
+        $looksLikeCode = (bool) preg_match('/^[0-9A-Za-z.\-\/]+$/', $q) && preg_match('/\d/', $q);
+
+        // Fast exact-index path for H2H Bank Billing ID inquiry
+        $skpdQuery = Skpd::with('children')->where('status', 0);
+        if ($isBillingCode) {
+            $skpdQuery->where('id_billing', $q);
+        } else {
+            $skpdQuery->where(function ($w) use ($q, $looksLikeCode) {
+                $prefix = $looksLikeCode ? "{$q}%" : "%{$q}%";
+                $w->where('no_skpd', 'like', $prefix)
+                    ->orWhere('no_sptpd', 'like', $prefix)
+                    ->orWhere('npwpd', 'like', $prefix)
                     ->orWhere('nama', 'like', "%{$q}%")
                     ->orWhere('id_billing', $q);
-            })
+            });
+        }
+
+        $skpds = $skpdQuery
+            ->orderByDesc('id')
             ->limit(15)
             ->get()
             ->map(function (Skpd $s) {
@@ -75,13 +86,19 @@ class PaymentService
         }
 
         // Fallback to direct self-assessment SPTPD if no SKPD issued yet
-        $sptpds = Sptpd::with(['children', 'perusahaan'])
-            ->where('status', 0)
-            ->where(function ($w) use ($q) {
-                $w->where('no_sptpd', 'like', "%{$q}%")
-                    ->orWhere('npwpd', 'like', "%{$q}%")
+        $sptpdQuery = Sptpd::with(['children', 'perusahaan'])->where('status', 0);
+        if ($isBillingCode) {
+            $sptpdQuery->where('id_billing', $q);
+        } else {
+            $sptpdQuery->where(function ($w) use ($q, $looksLikeCode) {
+                $prefix = $looksLikeCode ? "{$q}%" : "%{$q}%";
+                $w->where('no_sptpd', 'like', $prefix)
+                    ->orWhere('npwpd', 'like', $prefix)
                     ->orWhere('id_billing', $q);
-            })
+            });
+        }
+
+        $sptpds = $sptpdQuery
             ->limit(15)
             ->get()
             ->map(function (Sptpd $sp) {
@@ -220,6 +237,8 @@ class PaymentService
                 $this->markSptpdPaid($sptpd->no_sptpd, 1);
             }
 
+            SopdCache::flushAnalytics();
+
             return $sspd->load('details');
         });
     }
@@ -243,6 +262,7 @@ class PaymentService
             SspdDetail::where('no_sspd', $sspd->no_sspd)->delete();
             Pembayaran::where('no_sspd', $sspd->no_sspd)->delete();
             $sspd->delete();
+            SopdCache::flushAnalytics();
         });
     }
 

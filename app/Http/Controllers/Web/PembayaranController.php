@@ -7,6 +7,7 @@ use App\Models\MasterTandaTangan;
 use App\Models\Skpd;
 use App\Models\Sspd;
 use App\Services\PaymentService;
+use App\Services\SopdCache;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -20,29 +21,9 @@ class PembayaranController extends Controller
 
     public function index(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $channel = $request->get('channel', '');
-
-        $query = Sspd::with('details')->orderByDesc('id');
-        if ($channel === '2') {
-            $query->whereIn(\Illuminate\Support\Facades\DB::raw('UPPER(pembayaran)'), ['2', 'BANK']);
-        } elseif ($channel === '1') {
-            $query->whereIn(\Illuminate\Support\Facades\DB::raw('UPPER(pembayaran)'), ['1', 'BKP', 'LOKET']);
-        }
-        if ($search !== '') {
-            $query->where(function ($w) use ($search) {
-                $w->where('no_sspd', 'like', "%{$search}%")
-                    ->orWhere('nomor', 'like', "%{$search}%")
-                    ->orWhere('npwpd', 'like', "%{$search}%")
-                    ->orWhere('nama_perusahaan', 'like', "%{$search}%")
-                    ->orWhere('id_billing', 'like', "%{$search}%");
-            });
-        }
-
         return view('pembayaran.sspd-index', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'search' => $search,
-            'channel' => $channel,
+            'search' => trim((string) $request->get('q', '')),
+            'channel' => (string) $request->get('channel', ''),
         ]);
     }
 
@@ -58,7 +39,7 @@ class PembayaranController extends Controller
         return view('pembayaran.sspd-create', [
             'unpaidSkpd' => $unpaidSkpd,
             'prefill' => $prefill,
-            'ttds' => MasterTandaTangan::orderBy('status_jabatan')->get(),
+            'ttds' => SopdCache::tandaTangan(),
         ]);
     }
 

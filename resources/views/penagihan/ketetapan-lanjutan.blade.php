@@ -16,7 +16,7 @@
 <div class="page-head">
     <div>
         <h1>{{ $titles[$jenis] }}</h1>
-        <p class="page-sub">Penetapan hasil pemeriksaan pajak daerah (kurang bayar, tambahan, lebih bayar, atau nihil).</p>
+        <p class="page-sub">Server-side DataTable (`{{ $jenis }}`) untuk penetapan hasil pemeriksaan pajak daerah.</p>
     </div>
     <div class="head-actions">
         <div class="seg-pills">
@@ -29,49 +29,7 @@
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>Nomor Dokumen</th>
-                    <th>NPWPD</th>
-                    <th>Tanggal</th>
-                    <th style="text-align:right;">Dasar / Pajak</th>
-                    <th style="text-align:right;">Setoran</th>
-                    <th style="text-align:right;">Nilai Ketetapan</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    @php
-                        $noDoc = $row->no_skpdkb ?? $row->no_skpdkbt ?? $row->no_skpdlb ?? $row->no_skpdn;
-                        $tglDoc = $row->tgl ?? $row->tanggal;
-                        $dpDoc = $row->dasar_pengenaan ?? $row->dasar_pajak ?? $row->pajak_terhutang ?? 0;
-                        $setDoc = $row->setoran ?? $row->jumlah_setoran ?? 0;
-                        $valDoc = $row->total ?? $row->jumlah_lebih ?? $row->jumlah ?? $row->pokok ?? 0;
-                    @endphp
-                    <tr>
-                        <td><strong>{{ $noDoc }}</strong></td>
-                        <td>{{ $row->npwpd }}</td>
-                        <td>{{ $tglDoc }}</td>
-                        <td style="text-align:right;">{{ \App\Support\FormatHelper::rupiah($dpDoc) }}</td>
-                        <td style="text-align:right;">{{ \App\Support\FormatHelper::rupiah($setDoc) }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($valDoc) }}</td>
-                        <td style="text-align:right;">
-                            <form method="POST" action="{{ route('penagihan.ketetapan.destroy', [$jenis, $row->id]) }}" style="display:inline;" onsubmit="return confirm('Hapus dokumen ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="7" style="text-align:center; color:var(--muted); padding:24px;">Belum ada dokumen {{ strtoupper($jenis) }}.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-ketetapan"></div>
 </div>
 
 <div id="kb-modal" class="modal-backdrop">
@@ -81,9 +39,7 @@
             @csrf
             <div class="field col-span-2"><label>Wajib Pajak (NPWPD)</label>
                 <select name="npwpd" class="input" required>
-                    @foreach($companies as $c)
-                        <option value="{{ $c->npwpd_perusahaan }}">{{ $c->npwpd_perusahaan }} — {{ $c->nama_perusahaan }}</option>
-                    @endforeach
+                    @foreach($companies as $c)<option value="{{ $c->npwpd_perusahaan }}">{{ $c->npwpd_perusahaan }} — {{ $c->nama_perusahaan }}</option>@endforeach
                 </select>
             </div>
             <div class="field"><label>Tanggal Terbit</label><input name="tgl" type="date" class="input" required value="{{ date('Y-m-d') }}"></div>
@@ -100,3 +56,22 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-ketetapan', {
+    url: @json(route('datatable.query', $jenis)),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari Nomor Dokumen / NPWPD…',
+    columns: [
+        { label: 'Nomor Dokumen', sort: 'no_doc', render: r => `<strong>${ClarvoDataTable.esc(r.no_doc)}</strong>` },
+        { label: 'NPWPD', field: 'npwpd' },
+        { label: 'Tanggal', sort: 'tgl_doc', field: 'tgl_doc' },
+        { label: 'Dasar / Pajak', align: 'right', field: 'dp_fmt' },
+        { label: 'Setoran', align: 'right', field: 'set_fmt' },
+        { label: 'Nilai Ketetapan', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.ket_fmt)}</strong>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus dokumen ini?') }
+    ]
+});
+</script>
+@endpush

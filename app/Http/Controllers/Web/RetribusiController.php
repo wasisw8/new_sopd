@@ -24,8 +24,7 @@ class RetribusiController extends Controller
     public function sptrdIndex(): View
     {
         return view('retribusi.sptrd', [
-            'rows' => Sptrd::with('children')->orderByDesc('id')->paginate(15),
-            'companies' => IdentitasPerusahaan::orderBy('nama_perusahaan')->limit(100)->get(),
+            'companies' => IdentitasPerusahaan::select('npwpd_perusahaan', 'nama_perusahaan')->orderByDesc('id')->limit(100)->get(),
         ]);
     }
 
@@ -55,10 +54,9 @@ class RetribusiController extends Controller
     public function skrdIndex(): View
     {
         return view('retribusi.skrd', [
-            'rows' => Skrd::with('children')->orderByDesc('id')->paginate(15),
-            'pendingSptrd' => Sptrd::where('status', 0)->orderByDesc('id')->get(),
+            'pendingSptrd' => Sptrd::select('id', 'no_sptrd', 'nama_perusahaan', 'jumlah')->where('status', 0)->orderByDesc('id')->limit(50)->get(),
             'lokasiPasar' => LokasiPasar::orderBy('kode')->get(),
-            'companies' => IdentitasPerusahaan::orderBy('nama_perusahaan')->limit(100)->get(),
+            'companies' => IdentitasPerusahaan::select('npwpd_perusahaan', 'nama_perusahaan')->orderByDesc('id')->limit(100)->get(),
         ]);
     }
 
@@ -97,8 +95,7 @@ class RetribusiController extends Controller
     public function ssrdIndex(): View
     {
         return view('retribusi.ssrd', [
-            'rows' => Ssrd::with('details')->orderByDesc('id')->paginate(15),
-            'unpaidSkrd' => Skrd::where('status', 0)->orderByDesc('id')->get(),
+            'unpaidSkrd' => Skrd::select('id', 'no_skrd', 'nama', 'jumlah')->where('status', 0)->orderByDesc('id')->limit(50)->get(),
         ]);
     }
 

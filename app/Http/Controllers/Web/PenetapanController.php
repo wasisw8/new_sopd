@@ -8,6 +8,7 @@ use App\Models\NotaHitung;
 use App\Models\Skpd;
 use App\Models\Sptpd;
 use App\Services\AssessmentService;
+use App\Services\SopdCache;
 use App\Services\SptpdService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,18 +25,8 @@ class PenetapanController extends Controller
     // === Nota Hitung Pajak (NHP) ===
     public function notaIndex(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $query = NotaHitung::with('children')->orderByDesc('id');
-        if ($search !== '') {
-            $query->where('no_nota', 'like', "%{$search}%")
-                ->orWhere('sptpd', 'like', "%{$search}%")
-                ->orWhere('npwpd', 'like', "%{$search}%")
-                ->orWhere('nama_perusahaan', 'like', "%{$search}%");
-        }
-
         return view('penetapan.nota-index', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'search' => $search,
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
@@ -89,27 +80,9 @@ class PenetapanController extends Controller
     // === SKPD ===
     public function skpdIndex(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $status = $request->get('status', '');
-
-        $query = Skpd::with('children')->orderByDesc('id');
-        if ($status !== '' && in_array($status, ['0', '1'], true)) {
-            $query->where('status', (int) $status);
-        }
-        if ($search !== '') {
-            $query->where(function ($w) use ($search) {
-                $w->where('no_skpd', 'like', "%{$search}%")
-                    ->orWhere('nota_hitung', 'like', "%{$search}%")
-                    ->orWhere('npwpd', 'like', "%{$search}%")
-                    ->orWhere('nama', 'like', "%{$search}%")
-                    ->orWhere('id_billing', 'like', "%{$search}%");
-            });
-        }
-
         return view('penetapan.skpd-index', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'search' => $search,
-            'status' => $status,
+            'search' => trim((string) $request->get('q', '')),
+            'status' => (string) $request->get('status', ''),
         ]);
     }
 
@@ -124,7 +97,7 @@ class PenetapanController extends Controller
         return view('penetapan.skpd-create', [
             'notas' => $pendingNotas,
             'selectedNota' => $selectedNota,
-            'ttds' => MasterTandaTangan::orderBy('status_jabatan')->get(),
+            'ttds' => SopdCache::tandaTangan(),
         ]);
     }
 

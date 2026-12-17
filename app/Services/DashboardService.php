@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Models\IdentitasPerusahaan;
 use App\Models\NotaHitung;
 use App\Models\Register;
 use App\Models\Skpd;
@@ -10,45 +9,63 @@ use App\Models\Sptpd;
 use App\Models\Sspd;
 use App\Models\TargetPajak;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class DashboardService
 {
+    public function __construct(
+        private readonly DataTableService $dt
+    ) {
+    }
+
     public function summary(): array
+    {
+        return Cache::remember(SopdCache::KEY_DASHBOARD, 60, fn () => $this->computeSummary());
+    }
+
+    private function computeSummary(): array
     {
         $now = Carbon::now();
         $year = (int) $now->year;
         $startWindow = $now->copy()->subMonths(11)->startOfMonth()->toDateString();
 
         // 1. Target & Realisasi PAD (pure SQL aggregates)
-        $targets = TargetPajak::where('tahun', $year)->where('target', '>', 0)->get();
+        $targets = TargetPajak::select(['id', 'jenis_pajak', 'nama_pajak', 'tahun', 'target'])
+            ->where('tahun', $year)->where('target', '>', 0)->get();
         if ($targets->isEmpty()) {
             $latestYear = TargetPajak::where('target', '>', 0)->max('tahun');
-            $targets = $latestYear ? TargetPajak::where('tahun', $latestYear)->get() : TargetPajak::limit(20)->get();
+            $targets = $latestYear
+                ? TargetPajak::select(['id', 'jenis_pajak', 'nama_pajak', 'tahun', 'target'])->where('tahun', $latestYear)->get()
+                : TargetPajak::select(['id', 'jenis_pajak', 'nama_pajak', 'tahun', 'target'])->limit(20)->get();
         }
         $totalTarget = (float) $targets->sum('target');
 
-        $totalRealisasi = (float) Sspd::where('tahun_pajak', $year)->sum('total_setoran');
+        $totalRealisasi = (float) DB::table('sspd')->where('tahun_pajak', $year)->sum('total_setoran');
         if ($totalRealisasi <= 0) {
-            $totalRealisasi = (float) Sspd::sum('total_setoran');
+            $totalRealisasi = (float) DB::table('sspd')->sum('total_setoran');
         }
         $capaianPct = $totalTarget > 0 ? round(($totalRealisasi / $totalTarget) * 100, 1) : 0.0;
 
-        // 2. Wajib Pajak & Register
-        $totalWp = IdentitasPerusahaan::count();
-        $pendingRegister = Register::where('status_laporan', 'PENDING')->count();
+        // 2. Wajib Pajak & Register (O(1) fast estimate for million-row tables)
+        $totalWp = $this->dt->fastTableCount('identitas_perusahaan');
+        $pendingRegister = (int) Register::where('status_laporan', 'PENDING')->count();
 
-        // 3. SPTPD & SKPD Piutang
-        $totalSptpd = Sptpd::count();
+        // 3. SPTPD & SKPD Piutang (combined single-pass aggregate for SKPD)
+        $totalSptpd = $this->dt->fastTableCount('sptpd');
         $monthStart = $now->copy()->startOfMonth()->toDateString();
         $monthEnd = $now->copy()->endOfMonth()->toDateString();
-        $sptpdBulanIni = Sptpd::whereBetween('tanggal', [$monthStart, $monthEnd])->count();
+        $sptpdBulanIni = (int) Sptpd::whereBetween('tanggal', [$monthStart, $monthEnd])->count();
 
-        $piutangCount = Skpd::where('status', 0)->count();
-        $piutangTotal = (float) Skpd::where('status', 0)->sum(DB::raw('CAST(jumlah AS DECIMAL(18,2))'));
-        $pendingNotaCount = NotaHitung::where('status', 0)->count();
+        $piutangAgg = DB::table('skpd')
+            ->selectRaw('COUNT(*) as cnt, COALESCE(SUM(CAST(jumlah AS DECIMAL(18,2))), 0) as total')
+            ->where('status', 0)
+            ->first();
+        $piutangCount = (int) ($piutangAgg->cnt ?? 0);
+        $piutangTotal = (float) ($piutangAgg->total ?? 0);
+        $pendingNotaCount = (int) NotaHitung::where('status', 0)->count();
 
-        // 4. Monthly 12-month series (pure SQL SUBSTR GROUP BY — fast on MariaDB 10.3 & SQLite)
+        // 4. Monthly 12-month series (indexed date range scan + SQL GROUP BY)
         $months = [];
         for ($i = 11; $i >= 0; $i--) {
             $m = $now->copy()->subMonths($i);
@@ -138,18 +155,30 @@ class DashboardService
         }
         usort($byTax, fn ($a, $b) => $b['realisasi'] <=> $a['realisasi']);
 
-        // 6. Channel breakdown (Loket/BKP vs Bank H2H — supports both numeric & legacy string codes)
-        $loketTotal = (float) DB::table('sspd')
-            ->whereIn(DB::raw('UPPER(pembayaran)'), ['1', 'BKP', 'LOKET'])
-            ->sum('total_setoran');
-        $bankTotal = (float) DB::table('sspd')
-            ->whereIn(DB::raw('UPPER(pembayaran)'), ['2', 'BANK'])
-            ->sum('total_setoran');
+        // 6. Channel breakdown in a single SARGable grouped query (uses idx_sspd_pembayaran)
+        $channelRows = DB::table('sspd')
+            ->selectRaw('pembayaran, SUM(total_setoran) as total')
+            ->whereIn('pembayaran', ['1', '2', 'BKP', 'bkp', 'LOKET', 'loket', 'BANK', 'bank', 'Bank'])
+            ->groupBy('pembayaran')
+            ->get();
+
+        $loketTotal = 0.0;
+        $bankTotal = 0.0;
+        foreach ($channelRows as $cr) {
+            $p = strtoupper((string) $cr->pembayaran);
+            if (in_array($p, ['2', 'BANK'], true)) {
+                $bankTotal += (float) $cr->total;
+            } else {
+                $loketTotal += (float) $cr->total;
+            }
+        }
         $channelTotal = max(1, $loketTotal + $bankTotal);
 
-        // 7. Recent transactions (bounded limit)
-        $recentSspd = Sspd::orderByDesc('id')->limit(8)->get();
-        $unpaidSkpd = Skpd::where('status', 0)->orderByDesc('id')->limit(5)->get();
+        // 7. Recent transactions (strict column projection, bounded limit)
+        $recentSspd = Sspd::select(['id', 'no_sspd', 'tanggal', 'nama_perusahaan', 'npwpd', 'pembayaran', 'kode_bank', 'total_setoran'])
+            ->orderByDesc('id')->limit(8)->get();
+        $unpaidSkpd = Skpd::select(['id', 'no_skpd', 'nama', 'npwpd', 'tgl_jth_tempo', 'jumlah', 'id_billing'])
+            ->where('status', 0)->orderByDesc('id')->limit(5)->get();
 
         return [
             'kpis' => [

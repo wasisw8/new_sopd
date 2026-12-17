@@ -37,22 +37,30 @@ class MasterApiController extends Controller
             return response()->json(['success' => true, 'data' => []]);
         }
 
+        $looksLikeCode = (bool) preg_match('/^[0-9A-Za-z.\-\/]+$/', $q) && strlen($q) >= 3 && preg_match('/\d/', $q);
+        $codeLike = $looksLikeCode ? "{$q}%" : "%{$q}%";
+
         return response()->json([
             'success' => true,
             'message' => 'Hasil pencarian global.',
             'data' => [
-                'perusahaan' => IdentitasPerusahaan::where('npwpd_perusahaan', 'like', "%{$q}%")
+                'perusahaan' => IdentitasPerusahaan::where('npwpd_perusahaan', 'like', $codeLike)
                     ->orWhere('nama_perusahaan', 'like', "%{$q}%")
+                    ->orderByDesc('id')
                     ->limit(5)->get(['id', 'npwpd_perusahaan', 'nama_perusahaan']),
-                'sptpd' => Sptpd::where('no_sptpd', 'like', "%{$q}%")
-                    ->orWhere('npwpd', 'like', "%{$q}%")
+                'sptpd' => Sptpd::where('no_sptpd', 'like', $codeLike)
+                    ->orWhere('npwpd', 'like', $codeLike)
+                    ->orderByDesc('created')
                     ->limit(5)->get(['no_sptpd', 'npwpd', 'jumlah', 'status']),
-                'skpd' => Skpd::where('no_skpd', 'like', "%{$q}%")
-                    ->orWhere('id_billing', 'like', "%{$q}%")
+                'skpd' => Skpd::where('no_skpd', 'like', $codeLike)
+                    ->orWhere('id_billing', 'like', $codeLike)
                     ->orWhere('nama', 'like', "%{$q}%")
+                    ->orderByDesc('id')
                     ->limit(5)->get(['id', 'no_skpd', 'id_billing', 'nama', 'jumlah', 'status']),
-                'sspd' => Sspd::where('no_sspd', 'like', "%{$q}%")
-                    ->orWhere('nomor', 'like', "%{$q}%")
+                'sspd' => Sspd::where('no_sspd', 'like', $codeLike)
+                    ->orWhere('nomor', 'like', $codeLike)
+                    ->orWhere('id_billing', 'like', $codeLike)
+                    ->orderByDesc('id')
                     ->limit(5)->get(['id', 'no_sspd', 'nomor', 'total_setoran']),
             ],
         ]);

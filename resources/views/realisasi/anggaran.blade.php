@@ -7,39 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Rencana Kegiatan &amp; Anggaran (RKA)</h1>
-        <p class="page-sub">Pengelolaan anggaran pendapatan SKPD Bapenda (`trdrka`).</p>
+        <p class="page-sub">Server-side DataTable (`trdrka`) pengelolaan anggaran pendapatan Bapenda.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('rka-modal')">+ Tambah RKA</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr><th>No. TRDRKA</th><th>Kode Rekening</th><th>Uraian Rekening / Kegiatan</th><th style="text-align:right;">Anggaran (Rp)</th><th style="text-align:right;">Perubahan (Rp)</th><th style="text-align:right;">Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_trdrka }}</strong></td>
-                        <td>{{ $row->kd_rek5 }}</td>
-                        <td>{{ $row->nm_rek5 }}<div style="font-size:11px; color:var(--muted);">{{ $row->nm_kegiatan }}</div></td>
-                        <td style="text-align:right;">{{ \App\Support\FormatHelper::rupiah($row->nilai) }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->nilai_ubah) }}</td>
-                        <td style="text-align:right;">
-                            <form method="POST" action="{{ route('realisasi.anggaran.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus RKA ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada data RKA.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-anggaran"></div>
 </div>
 
 <div id="rka-modal" class="modal-backdrop"><div class="modal-box"><div class="modal-head"><h2>Tambah RKA Pendapatan</h2><button type="button" class="icon-btn" onclick="ClarvoUI.closeModal('rka-modal')">✕</button></div>
@@ -55,3 +29,21 @@
     </form>
 </div></div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-anggaran', {
+    url: @json(route('datatable.query', 'anggaran')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari No. RKA / Kode Rekening / Kegiatan…',
+    columns: [
+        { label: 'No. TRDRKA', render: r => `<strong>${ClarvoDataTable.esc(r.no_trdrka)}</strong>` },
+        { label: 'Kode Rekening', sort: 'kd_rek5', field: 'kd_rek5' },
+        { label: 'Uraian Rekening / Kegiatan', render: r => `${ClarvoDataTable.esc(r.nm_rek5)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.nm_kegiatan)}</div>` },
+        { label: 'Anggaran (Rp)', sort: 'nilai', align: 'right', field: 'nilai_fmt' },
+        { label: 'Perubahan (Rp)', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.nilai_ubah_fmt)}</strong>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus RKA ini?') }
+    ]
+});
+</script>
+@endpush

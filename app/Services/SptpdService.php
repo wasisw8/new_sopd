@@ -25,13 +25,18 @@ class SptpdService
 
         if ($kode && SptpdRegistry::exists($kode)) {
             $kodeUpper = strtoupper($kode);
-            $query->where('no_sptpd', 'like', "%/{$kodeUpper}/%");
+            $query->where(function ($w) use ($kodeUpper) {
+                $w->where('no_sptpd', 'like', "%/{$kodeUpper}/%")
+                    ->orWhere('no_sptpd', 'like', "%.{$kodeUpper}.%");
+            });
         }
 
         if ($search) {
-            $query->where(function ($q) use ($search) {
-                $q->where('no_sptpd', 'like', "%{$search}%")
-                    ->orWhere('npwpd', 'like', "%{$search}%")
+            $looksCode = (bool) preg_match('/^[0-9A-Za-z.\-\/]+$/', $search) && preg_match('/\d/', $search);
+            $codeLike = $looksCode ? "{$search}%" : "%{$search}%";
+            $query->where(function ($q) use ($search, $codeLike) {
+                $q->where('no_sptpd', 'like', $codeLike)
+                    ->orWhere('npwpd', 'like', $codeLike)
                     ->orWhereHas('perusahaan', fn ($pq) => $pq->where('nama_perusahaan', 'like', "%{$search}%"));
             });
         }
@@ -239,6 +244,8 @@ class SptpdService
                 ]);
             }
 
+            SopdCache::flushAnalytics();
+
             return $record;
         });
     }
@@ -306,6 +313,7 @@ class SptpdService
             }
 
             $record->delete();
+            SopdCache::flushAnalytics();
         });
     }
 

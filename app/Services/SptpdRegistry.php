@@ -175,7 +175,7 @@ class SptpdRegistry
 
     public static function detectKodeFromNoSptpd(?string $noSptpd): string
     {
-        $parts = explode('/', (string) $noSptpd);
+        $parts = preg_split('/[\/.]/', (string) $noSptpd);
         if (isset($parts[1]) && self::exists($parts[1])) {
             return strtoupper($parts[1]);
         }

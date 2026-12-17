@@ -7,40 +7,13 @@
 <div class="page-head">
     <div>
         <h1>Surat Ketetapan Retribusi Daerah (SKRD)</h1>
-        <p class="page-sub">Penetapan ketetapan retribusi daerah dari SPTRD atau langsung (`skrd`).</p>
+        <p class="page-sub">Server-side DataTable (`skrd`) ketetapan retribusi daerah.</p>
     </div>
     <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('skrd-modal')">+ Terbitkan SKRD</button>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr><th>No. SKRD</th><th>Wajib Retribusi</th><th>Lokasi Pasar</th><th style="text-align:right;">Ketetapan</th><th>Status</th><th style="text-align:right;">Aksi</th></tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->no_skrd }}</strong><div style="font-size:11px; color:var(--muted);">{{ $row->tgl }}</div></td>
-                        <td>{{ $row->nama }}<div style="font-size:11px; color:var(--muted);">{{ $row->npwpd }}</div></td>
-                        <td>{{ $row->lokasi_pasar ?? '-' }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->jumlah) }}</td>
-                        <td><span class="badge {{ (int)$row->status === 1 ? 'badge-good' : 'badge-warn' }}">{{ (int)$row->status === 1 ? 'Lunas' : 'Belum Bayar' }}</span></td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('retribusi.skrd.print', $row->id) }}" target="_blank" class="btn btn-sm">Cetak</a>
-                            <form method="POST" action="{{ route('retribusi.skrd.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus SKRD ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada SKRD.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-skrd"></div>
 </div>
 
 <div id="skrd-modal" class="modal-backdrop">
@@ -77,3 +50,21 @@
     </div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-skrd', {
+    url: @json(route('datatable.query', 'skrd')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    searchPlaceholder: 'Cari No. SKRD / NPWPD / Nama…',
+    columns: [
+        { label: 'No. SKRD', sort: 'no_skrd', render: r => `<strong>${ClarvoDataTable.esc(r.no_skrd)}</strong><div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.tgl)}</div>` },
+        { label: 'Wajib Retribusi', render: r => `${ClarvoDataTable.esc(r.nama)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.npwpd)}</div>` },
+        { label: 'Lokasi Pasar', field: 'lokasi_pasar' },
+        { label: 'Ketetapan', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.jumlah_fmt)}</strong>` },
+        { label: 'Status', render: r => `<span class="badge ${r.status === 1 ? 'badge-good' : 'badge-warn'}">${r.status === 1 ? 'Lunas' : 'Belum Bayar'}</span>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.print_url)}" target="_blank" class="btn btn-sm">Cetak</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus SKRD ini?') }
+    ]
+});
+</script>
+@endpush

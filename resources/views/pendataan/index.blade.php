@@ -7,7 +7,7 @@
 <div class="page-head">
     <div>
         <h1>SPTPD — {{ $meta['label'] }} ({{ $kode }})</h1>
-        <p class="page-sub">Kelola Surat Pemberitahuan Terutang Pajak Daerah untuk kategori {{ $meta['short'] }}.</p>
+        <p class="page-sub">Server-side DataTable untuk kategori pajak {{ $meta['short'] }}.</p>
     </div>
     <div class="head-actions">
         <a href="{{ route('pendataan.sptpd.create', $kode) }}" class="btn btn-primary">+ Input SPTPD {{ $kode }}</a>
@@ -15,63 +15,34 @@
 </div>
 
 <div class="card">
-    <div class="card-head">
+    <div style="margin-bottom:12px;">
         <div class="seg-pills">
             @foreach($types as $k => $t)
                 <a href="{{ route('pendataan.sptpd.index', $k) }}" class="seg-pill {{ $k === $kode ? 'is-active' : '' }}">{{ $t['short'] }}</a>
             @endforeach
         </div>
-        <form method="GET" style="display:flex; gap:8px;">
-            <input type="text" name="q" value="{{ $search }}" class="input" placeholder="Cari No. SPTPD / NPWPD…" style="width:210px;">
-            <button type="submit" class="btn">Cari</button>
-        </form>
     </div>
-
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>No. SPTPD</th>
-                    <th>NPWPD</th>
-                    <th>Nama Perusahaan</th>
-                    <th>Masa Pajak</th>
-                    <th style="text-align:right;">Omset / DPP</th>
-                    <th style="text-align:right;">Pajak (Rp)</th>
-                    <th>Status</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    @php $compName = $row->{$meta['company_col']} ?? '-'; @endphp
-                    <tr>
-                        <td><strong>{{ $row->no_sptpd }}</strong><div style="font-size:11px; color:var(--muted);">{{ $row->tgl_diterima }}</div></td>
-                        <td>{{ $row->npwpd }}</td>
-                        <td>{{ $compName }}<div style="font-size:11px; color:var(--muted);">{{ $row->alamat }}</div></td>
-                        <td>{{ $row->masa_pajak1 }} s/d {{ $row->masa_pajak2 }}</td>
-                        <td style="text-align:right;">{{ \App\Support\FormatHelper::rupiah($row->omset ?? $row->ketetapan ?? 0) }}</td>
-                        <td style="text-align:right; font-weight:700;">{{ \App\Support\FormatHelper::rupiah($row->jml_bayar) }}</td>
-                        <td>
-                            @if((int)$row->status === 1)
-                                <span class="badge badge-good">Lunas / Tetap</span>
-                            @else
-                                <span class="badge badge-warn">Baru</span>
-                            @endif
-                        </td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <a href="{{ route('pendataan.sptpd.edit', [$kode, $row->id]) }}" class="btn btn-sm">Edit</a>
-                            <form method="POST" action="{{ route('pendataan.sptpd.destroy', [$kode, $row->id]) }}" style="display:inline;" onsubmit="return confirm('Hapus SPTPD ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="8" style="text-align:center; color:var(--muted); padding:24px;">Belum ada data SPTPD {{ $meta['short'] }}.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-sptpd-kode"></div>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+ClarvoDataTable.mount('#dt-sptpd-kode', {
+    url: @json(route('datatable.query', 'sptpd-' . strtolower($kode))),
+    defaultSort: { col: 'id', dir: 'desc' },
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari No. SPTPD / NPWPD / Nama Perusahaan…',
+    columns: [
+        { label: 'No. SPTPD', sort: 'no_sptpd', render: r => `<strong>${ClarvoDataTable.esc(r.no_sptpd)}</strong><div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.tgl_diterima)}</div>` },
+        { label: 'NPWPD', field: 'npwpd' },
+        { label: 'Nama Perusahaan', render: r => `${ClarvoDataTable.esc(r.nama_perusahaan)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.alamat)}</div>` },
+        { label: 'Masa Pajak', field: 'masa' },
+        { label: 'Omset / DPP', align: 'right', field: 'omset_fmt' },
+        { label: 'Pajak (Rp)', sort: 'jml_bayar', align: 'right', render: r => `<strong>${ClarvoDataTable.esc(r.bayar_fmt)}</strong>` },
+        { label: 'Status', render: r => `<span class="badge ${r.status === 1 ? 'badge-good' : 'badge-warn'}">${r.status === 1 ? 'Lunas / Tetap' : 'Baru'}</span>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<a href="${ClarvoDataTable.esc(r.edit_url)}" class="btn btn-sm">Edit</a> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus SPTPD ini?') }
+    ]
+});
+</script>
+@endpush

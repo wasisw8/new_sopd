@@ -33,16 +33,9 @@ class PenagihanController extends Controller
     // === STPD ===
     public function stpdIndex(Request $request): View
     {
-        $q = trim((string) $request->get('q', ''));
-        $query = Stpd::with('children')->orderByDesc('id');
-        if ($q !== '') {
-            $query->where('no_stpd', 'like', "%{$q}%")->orWhere('no_skpd', 'like', "%{$q}%")->orWhere('nama', 'like', "%{$q}%");
-        }
-
         return view('penagihan.stpd', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'unpaidSkpd' => Skpd::where('status', 0)->orderByDesc('id')->limit(50)->get(),
-            'search' => $q,
+            'unpaidSkpd' => Skpd::select('id', 'no_skpd', 'nama', 'jumlah')->where('status', 0)->orderByDesc('id')->limit(50)->get(),
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
@@ -83,17 +76,9 @@ class PenagihanController extends Controller
         $jenis = strtolower($jenis);
         abort_unless(in_array($jenis, ['skpdkb', 'skpdkbt', 'skpdlb', 'skpdn'], true), 404);
 
-        $rows = match ($jenis) {
-            'skpdkb' => Skpdkb::orderByDesc('id')->paginate(15),
-            'skpdkbt' => Skpdkbt::orderByDesc('id')->paginate(15),
-            'skpdlb' => Skpdlb::orderByDesc('id')->paginate(15),
-            'skpdn' => Skpdn::orderByDesc('id')->paginate(15),
-        };
-
         return view('penagihan.ketetapan-lanjutan', [
             'jenis' => $jenis,
-            'rows' => $rows,
-            'companies' => IdentitasPerusahaan::orderBy('nama_perusahaan')->limit(100)->get(),
+            'companies' => IdentitasPerusahaan::select('npwpd_perusahaan', 'nama_perusahaan')->orderByDesc('id')->limit(100)->get(),
         ]);
     }
 
@@ -139,18 +124,10 @@ class PenagihanController extends Controller
         $level = (int) $request->get('level', 1);
         abort_unless(in_array($level, [0, 1, 2, 3], true), 404);
 
-        $rows = match ($level) {
-            0 => SuratTegur::orderByDesc('id_surat_tegur')->paginate(15)->withQueryString(),
-            1 => SuratTegur2::orderByDesc('id_surat_tegur')->paginate(15)->withQueryString(),
-            2 => SuratTegur3::orderByDesc('id_surat_tegur')->paginate(15)->withQueryString(),
-            3 => SuratTegur4::orderByDesc('id_surat_tegur')->paginate(15)->withQueryString(),
-        };
-
         return view('penagihan.teguran', [
             'level' => $level,
-            'rows' => $rows,
-            'unpaidSkpd' => Skpd::where('status', 0)->orderByDesc('id')->limit(50)->get(),
-            'companies' => IdentitasPerusahaan::orderBy('nama_perusahaan')->limit(100)->get(),
+            'unpaidSkpd' => Skpd::select('id', 'no_skpd', 'nama', 'jumlah')->where('status', 0)->orderByDesc('id')->limit(50)->get(),
+            'companies' => IdentitasPerusahaan::select('npwpd_perusahaan', 'nama_perusahaan')->orderByDesc('id')->limit(100)->get(),
         ]);
     }
 
@@ -202,9 +179,8 @@ class PenagihanController extends Controller
     public function paksaIndex(): View
     {
         return view('penagihan.surat-paksa', [
-            'rows' => SuratPaksa::orderByDesc('id_surat_paksa')->paginate(15),
-            'unpaidSkpd' => Skpd::where('status', 0)->orderByDesc('id')->limit(50)->get(),
-            'tegurans' => SuratTegur2::orderByDesc('id_surat_tegur')->limit(50)->get(),
+            'unpaidSkpd' => Skpd::select('id', 'no_skpd', 'nama', 'jumlah')->where('status', 0)->orderByDesc('id')->limit(50)->get(),
+            'tegurans' => SuratTegur2::select('id_surat_tegur', 'no_teguran', 'nama_wp')->orderByDesc('id_surat_tegur')->limit(50)->get(),
         ]);
     }
 
@@ -244,8 +220,7 @@ class PenagihanController extends Controller
     public function fiskalIndex(): View
     {
         return view('penagihan.fiskal-reklame', [
-            'rows' => FiskalReklame::orderByDesc('id')->paginate(15),
-            'paidReklameSspd' => Sspd::where('kode_pajak', 'REK')->orderByDesc('id')->limit(50)->get(),
+            'paidReklameSspd' => Sspd::select('id', 'no_sspd', 'nama_perusahaan', 'setoran')->where('kode_pajak', 'REK')->orderByDesc('id')->limit(50)->get(),
         ]);
     }
 

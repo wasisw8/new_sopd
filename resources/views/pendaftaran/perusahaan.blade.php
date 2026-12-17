@@ -7,59 +7,15 @@
 <div class="page-head">
     <div>
         <h1>Daftar Wajib Pajak Daerah (NPWPD)</h1>
-        <p class="page-sub">Kelola objek usaha wajib pajak (`identitas_perusahaan`) untuk pelaporan SPTPD.</p>
+        <p class="page-sub">Server-side DataTable (`identitas_perusahaan`) — cepat untuk puluhan ribu hingga jutaan wajib pajak.</p>
     </div>
     <div class="head-actions">
-        <form method="GET" style="display:flex; gap:8px;">
-            <input type="text" name="q" value="{{ $search }}" class="input" placeholder="Cari NPWPD / Perusahaan…" style="width:230px;">
-            <button type="submit" class="btn">Cari</button>
-        </form>
         <button type="button" class="btn btn-primary" onclick="ClarvoUI.openModal('wp-create-modal')">+ Tambah WP</button>
     </div>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    <th>NPWPD</th>
-                    <th>Nama Usaha / Perusahaan</th>
-                    <th>Pemilik</th>
-                    <th>Alamat</th>
-                    <th>Status</th>
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    <tr>
-                        <td><strong>{{ $row->npwpd_perusahaan }}</strong></td>
-                        <td>{{ $row->nama_perusahaan }}<div style="font-size:11px; color:var(--muted);">{{ $row->telp ?? '-' }}</div></td>
-                        <td>{{ $row->nama_pemilik ?? '-' }}<div style="font-size:11px; color:var(--muted);">{{ $row->npwpd_pemilik }}</div></td>
-                        <td>{{ $row->alamat_perusahaan }}</td>
-                        <td>
-                            @if(strtoupper((string)$row->status_aktip) === 'AKTIF')
-                                <span class="badge badge-good">AKTIF</span>
-                            @else
-                                <span class="badge badge-muted">{{ $row->status_aktip ?? 'AKTIF' }}</span>
-                            @endif
-                        </td>
-                        <td style="text-align:right; white-space:nowrap;">
-                            <button type="button" class="btn btn-sm" onclick='openWpEdit(@json($row))'>Edit</button>
-                            <form method="POST" action="{{ route('pendaftaran.perusahaan.destroy', $row->id) }}" style="display:inline;" onsubmit="return confirm('Hapus WP ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Belum ada data wajib pajak.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-perusahaan"></div>
 </div>
 
 <div id="wp-create-modal" class="modal-backdrop">
@@ -120,13 +76,39 @@
 
 @push('scripts')
 <script>
-function openWpEdit(r) {
+const wpRowsMap = {};
+function openWpEditById(id) {
+    const r = wpRowsMap[id];
+    if (!r) return;
     document.getElementById('wp-edit-form').action = @json(url('pendaftaran/perusahaan')) + '/' + r.id;
     document.getElementById('we_nama').value = r.nama_perusahaan ?? '';
     document.getElementById('we_alamat').value = r.alamat_perusahaan ?? '';
-    document.getElementById('we_telp').value = r.telp ?? '';
+    document.getElementById('we_telp').value = r.telp === '-' ? '' : (r.telp ?? '');
     document.getElementById('we_status').value = r.status_aktip ?? 'AKTIF';
     ClarvoUI.openModal('wp-edit-modal');
 }
+
+ClarvoDataTable.mount('#dt-perusahaan', {
+    url: @json(route('datatable.query', 'perusahaan')),
+    defaultSort: { col: 'id', dir: 'desc' },
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari NPWPD / Nama Perusahaan / Pemilik…',
+    filterPills: {
+        key: 'status',
+        items: [
+            { value: '', label: 'Semua' },
+            { value: 'AKTIF', label: 'Aktif' },
+            { value: 'NONAKTIF', label: 'Nonaktif' }
+        ]
+    },
+    columns: [
+        { label: 'NPWPD', sort: 'npwpd_perusahaan', render: r => { wpRowsMap[r.id] = r; return `<strong>${ClarvoDataTable.esc(r.npwpd_perusahaan)}</strong>`; } },
+        { label: 'Nama Usaha / Perusahaan', sort: 'nama_perusahaan', render: r => `${ClarvoDataTable.esc(r.nama_perusahaan)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.telp)}</div>` },
+        { label: 'Pemilik', render: r => `${ClarvoDataTable.esc(r.nama_pemilik)}<div style="font-size:11px; color:var(--muted);">${ClarvoDataTable.esc(r.npwpd_pemilik)}</div>` },
+        { label: 'Alamat', render: r => ClarvoDataTable.esc(r.alamat_perusahaan) },
+        { label: 'Status', render: r => `<span class="badge ${String(r.status_aktip).toUpperCase() === 'AKTIF' ? 'badge-good' : 'badge-muted'}">${ClarvoDataTable.esc(r.status_aktip)}</span>` },
+        { label: 'Aksi', align: 'right', nowrap: true, render: r => `<button type="button" class="btn btn-sm" onclick="openWpEditById(${r.id})">Edit</button> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus WP ini?') }
+    ]
+});
 </script>
 @endpush

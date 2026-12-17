@@ -84,7 +84,9 @@ class SopdNumberingService
 
     public function generateNoUkuh(): string
     {
-        $max = Pengukuhan::pluck('no_ukuh')
+        $max = Pengukuhan::orderByDesc('id')
+            ->limit(100)
+            ->pluck('no_ukuh')
             ->map(fn ($v) => (int) preg_replace('/\D+/', '', (string) $v))
             ->max() ?? 0;
 
@@ -177,7 +179,10 @@ class SopdNumberingService
 
     private function nextPrefixedSeq(string $modelClass, string $column, string $suffix, int $pad = 6, string $sep = '/'): string
     {
+        $pk = (new $modelClass())->getKeyName();
         $max = $modelClass::where($column, 'like', '%' . $suffix)
+            ->orderByDesc($pk)
+            ->limit(100)
             ->pluck($column)
             ->map(fn ($v) => (int) explode($sep, (string) $v)[0])
             ->max() ?? 0;
@@ -237,6 +242,8 @@ class SopdNumberingService
         $year = $tahun ?? (int) date('Y');
         $prefix = "FSK-REK-{$year}-";
         $max = FiskalReklame::where('no_fiskal', 'like', $prefix . '%')
+            ->orderByDesc('id')
+            ->limit(100)
             ->pluck('no_fiskal')
             ->map(fn ($v) => (int) substr((string) $v, strlen($prefix)))
             ->max() ?? 0;

@@ -11,6 +11,7 @@ use App\Models\Kelurahan;
 use App\Models\MasterSptpd;
 use App\Models\Pengukuhan;
 use App\Models\Register;
+use App\Services\SopdCache;
 use App\Services\SopdNumberingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,35 +28,19 @@ class PendaftaranController extends Controller
     // === 1. Register Calon WP ===
     public function registerIndex(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $status = strtoupper((string) $request->get('status', ''));
-
-        $query = Register::orderByDesc('id');
-        if ($status !== '') {
-            $query->where('status_laporan', $status);
-        }
-        if ($search !== '') {
-            $query->where(function ($w) use ($search) {
-                $w->where('no_daftar', 'like', "%{$search}%")
-                    ->orWhere('nama_perusahaan', 'like', "%{$search}%")
-                    ->orWhere('nama_pemilik', 'like', "%{$search}%");
-            });
-        }
-
         return view('pendaftaran.register', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'search' => $search,
-            'status' => $status,
+            'search' => trim((string) $request->get('q', '')),
+            'status' => strtoupper((string) $request->get('status', '')),
         ]);
     }
 
     public function registerCreate(): View
     {
         return view('pendaftaran.register-form', [
-            'kecamatan' => Kecamatan::orderBy('kode_kecamatan')->get(),
-            'kelurahan' => Kelurahan::orderBy('kode_kelurahan')->get(),
+            'kecamatan' => SopdCache::kecamatan(),
+            'kelurahan' => SopdCache::kelurahan(),
             'jenisUsaha' => JenisUsaha::orderBy('kd_jns')->get(),
-            'masterSptpd' => MasterSptpd::orderBy('id')->get(),
+            'masterSptpd' => SopdCache::masterSptpd(),
         ]);
     }
 
@@ -86,6 +71,8 @@ class PendaftaranController extends Controller
             'status_laporan' => 'PENDING',
             'author' => $request->user()->username,
         ]));
+
+        SopdCache::flushAnalytics();
 
         return redirect()->route('pendaftaran.register.index')->with('success', "Register {$noDaftar} berhasil disimpan.");
     }
@@ -150,6 +137,8 @@ class PendaftaranController extends Controller
             return $perusahaan;
         });
 
+        SopdCache::flushAnalytics();
+
         return redirect()->route('pendaftaran.perusahaan.index')
             ->with('success', "Register disetujui! NPWPD Perusahaan diterbitkan: {$result->npwpd_perusahaan}");
     }
@@ -164,19 +153,10 @@ class PendaftaranController extends Controller
     // === 2. Identitas Pemilik ===
     public function pemilikIndex(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $query = IdentitasPemilik::orderByDesc('id');
-        if ($search !== '') {
-            $query->where('npwpd_pemilik', 'like', "%{$search}%")
-                ->orWhere('nama_pemilik', 'like', "%{$search}%")
-                ->orWhere('no_identitas', 'like', "%{$search}%");
-        }
-
         return view('pendaftaran.pemilik', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'kecamatan' => Kecamatan::orderBy('kode_kecamatan')->get(),
-            'kelurahan' => Kelurahan::orderBy('kode_kelurahan')->get(),
-            'search' => $search,
+            'kecamatan' => SopdCache::kecamatan(),
+            'kelurahan' => SopdCache::kelurahan(),
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
@@ -230,21 +210,12 @@ class PendaftaranController extends Controller
     // === 3. Identitas Perusahaan (Wajib Pajak) ===
     public function perusahaanIndex(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $query = IdentitasPerusahaan::orderByDesc('id');
-        if ($search !== '') {
-            $query->where('npwpd_perusahaan', 'like', "%{$search}%")
-                ->orWhere('nama_perusahaan', 'like', "%{$search}%")
-                ->orWhere('nama_pemilik', 'like', "%{$search}%");
-        }
-
         return view('pendaftaran.perusahaan', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'pemilikList' => IdentitasPemilik::orderByDesc('id')->limit(100)->get(),
-            'kecamatan' => Kecamatan::orderBy('kode_kecamatan')->get(),
-            'kelurahan' => Kelurahan::orderBy('kode_kelurahan')->get(),
-            'masterSptpd' => MasterSptpd::orderBy('id')->get(),
-            'search' => $search,
+            'pemilikList' => IdentitasPemilik::select('npwpd_pemilik', 'nama_pemilik')->orderByDesc('id')->limit(100)->get(),
+            'kecamatan' => SopdCache::kecamatan(),
+            'kelurahan' => SopdCache::kelurahan(),
+            'masterSptpd' => SopdCache::masterSptpd(),
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
@@ -319,18 +290,9 @@ class PendaftaranController extends Controller
     // === 4. Surat Pengukuhan ===
     public function pengukuhanIndex(Request $request): View
     {
-        $search = trim((string) $request->get('q', ''));
-        $query = Pengukuhan::orderByDesc('id');
-        if ($search !== '') {
-            $query->where('npwpd', 'like', "%{$search}%")
-                ->orWhere('nama', 'like', "%{$search}%")
-                ->orWhere('no_ukuh', 'like', "%{$search}%");
-        }
-
         return view('pendaftaran.pengukuhan', [
-            'rows' => $query->paginate(15)->withQueryString(),
-            'companies' => IdentitasPerusahaan::orderByDesc('id')->limit(100)->get(),
-            'search' => $search,
+            'companies' => IdentitasPerusahaan::select('npwpd_perusahaan', 'nama_perusahaan')->orderByDesc('id')->limit(100)->get(),
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 

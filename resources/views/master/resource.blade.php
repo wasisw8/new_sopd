@@ -7,50 +7,15 @@
 <div class="page-head">
     <div>
         <h1>{{ $cfg['title'] }}</h1>
-        <p class="page-sub">Kelola referensi {{ strtolower($cfg['title']) }} untuk SIMPATDA Kabupaten Sanggau.</p>
+        <p class="page-sub">Server-side DataTable untuk referensi {{ strtolower($cfg['title']) }} SIMPATDA Kabupaten Sanggau.</p>
     </div>
     <div class="head-actions">
-        <form method="GET" style="display:flex; gap:8px;">
-            <input type="text" name="q" value="{{ $search }}" class="input" placeholder="Cari data…" style="width:220px;">
-            <button type="submit" class="btn">Cari</button>
-        </form>
         <button type="button" class="btn btn-primary" onclick="openMasterCreate()">+ Tambah Data</button>
     </div>
 </div>
 
 <div class="card">
-    <div class="table-wrap">
-        <table class="ctable">
-            <thead>
-                <tr>
-                    @foreach($cfg['columns'] as $col => $meta)
-                        <th>{{ $meta['label'] }}</th>
-                    @endforeach
-                    <th style="text-align:right;">Aksi</th>
-                </tr>
-            </thead>
-            <tbody>
-                @forelse($rows as $row)
-                    @php $pkVal = $row->{$cfg['pk']}; @endphp
-                    <tr>
-                        @foreach($cfg['columns'] as $col => $meta)
-                            <td>{{ $row->{$col} }}</td>
-                        @endforeach
-                        <td style="text-align:right; white-space:nowrap;">
-                            <button type="button" class="btn btn-sm" onclick='openMasterEdit(@json($pkVal), @json($row))'>Edit</button>
-                            <form method="POST" action="{{ route('master.resource.destroy', [$resource, $pkVal]) }}" style="display:inline;" onsubmit="return confirm('Hapus data ini?')">
-                                @csrf @method('DELETE')
-                                <button type="submit" class="btn btn-sm btn-danger">Hapus</button>
-                            </form>
-                        </td>
-                    </tr>
-                @empty
-                    <tr><td colspan="{{ count($cfg['columns']) + 1 }}" style="text-align:center; color:var(--muted); padding:24px;">Belum ada data.</td></tr>
-                @endforelse
-            </tbody>
-        </table>
-    </div>
-    {{ $rows->links('layouts.partials.pagination') }}
+    <div id="dt-master"></div>
 </div>
 
 <div id="master-modal" class="modal-backdrop">
@@ -81,7 +46,9 @@
 <script>
 const storeUrl = @json(route('master.resource.store', $resource));
 const updateBase = @json(url('master/' . $resource));
-const cols = @json(array_keys($cfg['columns']));
+const colsMeta = @json($cfg['columns']);
+const cols = Object.keys(colsMeta);
+const masterMap = {};
 
 function openMasterCreate() {
     document.getElementById('master-modal-title').textContent = 'Tambah {{ $cfg['title'] }}';
@@ -91,12 +58,36 @@ function openMasterCreate() {
     ClarvoUI.openModal('master-modal');
 }
 
-function openMasterEdit(id, row) {
+function openMasterEditById(pk) {
+    const row = masterMap[pk];
+    if (!row) return;
     document.getElementById('master-modal-title').textContent = 'Edit {{ $cfg['title'] }}';
-    document.getElementById('master-modal-form').action = updateBase + '/' + id;
+    document.getElementById('master-modal-form').action = updateBase + '/' + pk;
     document.getElementById('master-method').value = 'PUT';
     cols.forEach(c => document.getElementById('m_' + c).value = row[c] ?? '');
     ClarvoUI.openModal('master-modal');
 }
+
+const dtCols = cols.map((c, idx) => ({
+    label: colsMeta[c].label,
+    sort: c,
+    render: r => {
+        if (idx === 0) masterMap[r._pk] = r;
+        return ClarvoDataTable.esc(r[c] ?? '');
+    }
+}));
+dtCols.push({
+    label: 'Aksi',
+    align: 'right',
+    nowrap: true,
+    render: r => `<button type="button" class="btn btn-sm" onclick="openMasterEditById(${JSON.stringify(r._pk)})">Edit</button> ` + ClarvoDataTable.deleteBtn(r.delete_url, 'Hapus data ini?')
+});
+
+ClarvoDataTable.mount('#dt-master', {
+    url: @json(route('datatable.query', 'master-' . $resource)),
+    initialQuery: @json($search),
+    searchPlaceholder: 'Cari {{ strtolower($cfg['title']) }}…',
+    columns: dtCols
+});
 </script>
 @endpush

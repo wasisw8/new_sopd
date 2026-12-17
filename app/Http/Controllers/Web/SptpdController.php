@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\IdentitasPerusahaan;
 use App\Models\Kecamatan;
 use App\Models\MasterRekening;
+use App\Services\SopdCache;
 use App\Services\SptpdRegistry;
 use App\Services\SptpdService;
 use Illuminate\Http\RedirectResponse;
@@ -21,29 +22,22 @@ class SptpdController extends Controller
 
     public function all(Request $request): View
     {
-        $kode = strtoupper((string) $request->get('kode', ''));
-        $search = trim((string) $request->get('q', ''));
-
         return view('pendataan.all', [
-            'rows' => $this->sptpdService->listAll($kode ?: null, $search ?: null),
             'types' => SptpdRegistry::all(),
-            'activeKode' => $kode,
-            'search' => $search,
+            'activeKode' => strtoupper((string) $request->get('kode', '')),
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
     public function index(Request $request, string $kode): View
     {
         $kode = strtoupper($kode);
-        $meta = SptpdRegistry::get($kode);
-        $search = trim((string) $request->get('q', ''));
 
         return view('pendataan.index', [
             'kode' => $kode,
-            'meta' => $meta,
+            'meta' => SptpdRegistry::get($kode),
             'types' => SptpdRegistry::all(),
-            'rows' => $this->sptpdService->listByKode($kode, $search ?: null),
-            'search' => $search,
+            'search' => trim((string) $request->get('q', '')),
         ]);
     }
 
@@ -56,9 +50,9 @@ class SptpdController extends Controller
             'kode' => $kode,
             'meta' => $meta,
             'record' => null,
-            'companies' => IdentitasPerusahaan::orderByDesc('id')->limit(100)->get(),
+            'companies' => IdentitasPerusahaan::select(['npwpd_perusahaan', 'nama_perusahaan', 'alamat_perusahaan'])->orderByDesc('id')->limit(100)->get(),
             'rekenings' => MasterRekening::where('jns_pajak', $meta['kode_pajak'])->orderBy('kd_rek')->get(),
-            'kecamatan' => Kecamatan::orderBy('kode_kecamatan')->get(),
+            'kecamatan' => SopdCache::kecamatan(),
         ]);
     }
 
@@ -123,9 +117,9 @@ class SptpdController extends Controller
             'kode' => $kode,
             'meta' => $meta,
             'record' => $record,
-            'companies' => IdentitasPerusahaan::orderByDesc('id')->limit(100)->get(),
+            'companies' => IdentitasPerusahaan::select(['npwpd_perusahaan', 'nama_perusahaan', 'alamat_perusahaan'])->orderByDesc('id')->limit(100)->get(),
             'rekenings' => MasterRekening::where('jns_pajak', $meta['kode_pajak'])->orderBy('kd_rek')->get(),
-            'kecamatan' => Kecamatan::orderBy('kode_kecamatan')->get(),
+            'kecamatan' => SopdCache::kecamatan(),
         ]);
     }
 

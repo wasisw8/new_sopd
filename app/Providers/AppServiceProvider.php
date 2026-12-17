@@ -17,6 +17,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Schema::defaultStringLength(191);
-        View::composer(['layouts.clarvo', 'layouts.partials.*'], ClarvoShellComposer::class);
+        // Compose once on the root shell layout; all @include partials inherit $clarvoShell.
+        View::composer('layouts.clarvo', ClarvoShellComposer::class);
     }
 }
