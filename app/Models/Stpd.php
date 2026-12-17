@@ -1,0 +1,19 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Stpd extends Model
+{
+    protected $table = 'stpd';
+    public const CREATED_AT = 'created';
+    public const UPDATED_AT = 'modified';
+    protected $guarded = ['id'];
+
+    public function children(): HasMany
+    {
+        return $this->hasMany(StpdChild::class, 'stpd', 'no_stpd');
+    }
+}

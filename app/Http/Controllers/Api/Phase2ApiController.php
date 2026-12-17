@@ -1,0 +1,207 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\FiskalReklame;
+use App\Models\Hsts;
+use App\Models\Skpdkb;
+use App\Models\Skpdkbt;
+use App\Models\Skpdlb;
+use App\Models\Skpdn;
+use App\Models\Skrd;
+use App\Models\Sptrd;
+use App\Models\Ssrd;
+use App\Models\Stpd;
+use App\Models\SuratPaksa;
+use App\Models\SuratTegur;
+use App\Models\SuratTegur2;
+use App\Models\SuratTegur3;
+use App\Models\SuratTegur4;
+use App\Services\PenagihanService;
+use App\Services\RealisasiStsService;
+use App\Services\ReportService;
+use App\Services\RetribusiService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class Phase2ApiController extends Controller
+{
+    public function __construct(
+        private readonly PenagihanService $penagihan,
+        private readonly RetribusiService $retribusi,
+        private readonly RealisasiStsService $stsService,
+        private readonly ReportService $reports
+    ) {
+    }
+
+    // === STPD ===
+    public function stpdIndex(): JsonResponse
+    {
+        $rows = Stpd::with('children')->orderByDesc('id')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+    }
+
+    public function stpdStore(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'no_skpd' => ['required', 'string', 'exists:skpd,no_skpd'],
+            'tanggal' => ['nullable', 'date'],
+            'tanggal_tempo' => ['nullable', 'date'],
+            'jumlah' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $stpd = $this->penagihan->createStpd(array_merge($request->all(), $data), $request->user()->username);
+
+        return response()->json(['success' => true, 'message' => 'STPD diterbitkan.', 'data' => $stpd], 201);
+    }
+
+    public function stpdDestroy(int $id): JsonResponse
+    {
+        $stpd = Stpd::findOrFail($id);
+        $stpd->children()->delete();
+        $stpd->delete();
+        return response()->json(['success' => true, 'message' => 'STPD dihapus.']);
+    }
+
+    // === Ketetapan Lanjutan ===
+    public function ketetapanIndex(string $jenis): JsonResponse
+    {
+        $rows = match (strtolower($jenis)) {
+            'skpdkb' => Skpdkb::orderByDesc('id')->paginate(25),
+            'skpdkbt' => Skpdkbt::orderByDesc('id')->paginate(25),
+            'skpdlb' => Skpdlb::orderByDesc('id')->paginate(25),
+            'skpdn' => Skpdn::orderByDesc('id')->paginate(25),
+            default => abort(404),
+        };
+        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+    }
+
+    public function ketetapanStore(Request $request, string $jenis): JsonResponse
+    {
+        $data = $request->validate([
+            'npwpd' => ['required', 'string'],
+            'dasar_pengenaan' => ['required', 'numeric', 'min:0'],
+            'setoran' => ['nullable', 'numeric', 'min:0'],
+        ]);
+        $rec = $this->penagihan->createKetetapanLanjutan($jenis, array_merge($request->all(), $data), $request->user()->username);
+
+        return response()->json(['success' => true, 'message' => strtoupper($jenis) . ' dibuat.', 'data' => $rec], 201);
+    }
+
+    // === Surat Teguran (0..3) ===
+    public function teguranIndex(int $level): JsonResponse
+    {
+        $rows = match ($level) {
+            0 => SuratTegur::orderByDesc('id_surat_tegur')->paginate(25),
+            1 => SuratTegur2::orderByDesc('id_surat_tegur')->paginate(25),
+            2 => SuratTegur3::orderByDesc('id_surat_tegur')->paginate(25),
+            3 => SuratTegur4::orderByDesc('id_surat_tegur')->paginate(25),
+            default => abort(404),
+        };
+        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+    }
+
+    public function teguranStore(Request $request, int $level): JsonResponse
+    {
+        $item = $this->penagihan->createTeguran($level, $request->all(), $request->user()->username);
+        return response()->json(['success' => true, 'message' => 'Surat Teguran diterbitkan.', 'data' => $item], 201);
+    }
+
+    // === Surat Paksa & Fiskal Reklame ===
+    public function paksaIndex(): JsonResponse
+    {
+        $rows = SuratPaksa::orderByDesc('id_surat_paksa')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+    }
+
+    public function paksaStore(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'no_sk' => ['required', 'string'],
+            'no_surat_tegur' => ['required', 'string'],
+            'penerima' => ['required', 'string'],
+            'alamat_penerima' => ['required', 'string'],
+        ]);
+        $sp = $this->penagihan->createSuratPaksa(array_merge($request->all(), $data), $request->user()->username);
+        return response()->json(['success' => true, 'data' => $sp], 201);
+    }
+
+    public function fiskalIndex(): JsonResponse
+    {
+        $rows = FiskalReklame::orderByDesc('id')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items(), 'meta' => ['total' => $rows->total()]]);
+    }
+
+    public function fiskalStore(Request $request): JsonResponse
+    {
+        $data = $request->validate(['no_sspd' => ['required', 'string', 'exists:sspd,no_sspd']]);
+        $f = $this->penagihan->createFiskalReklame(array_merge($request->all(), $data), $request->user()->username);
+        return response()->json(['success' => true, 'data' => $f], 201);
+    }
+
+    // === Retribusi ===
+    public function sptrdIndex(): JsonResponse
+    {
+        $rows = Sptrd::with('children')->orderByDesc('id')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items()]);
+    }
+
+    public function sptrdStore(Request $request): JsonResponse
+    {
+        $data = $request->validate(['npwpd' => ['required', 'string'], 'jumlah' => ['required', 'numeric', 'min:0']]);
+        return response()->json(['success' => true, 'data' => $this->retribusi->createSptrd(array_merge($request->all(), $data), $request->user()->username)], 201);
+    }
+
+    public function skrdIndex(): JsonResponse
+    {
+        $rows = Skrd::with('children')->orderByDesc('id')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items()]);
+    }
+
+    public function skrdStore(Request $request): JsonResponse
+    {
+        $data = $request->validate(['jumlah' => ['required', 'numeric', 'min:0']]);
+        return response()->json(['success' => true, 'data' => $this->retribusi->createSkrd(array_merge($request->all(), $data), $request->user()->username)], 201);
+    }
+
+    public function ssrdIndex(): JsonResponse
+    {
+        $rows = Ssrd::with('details')->orderByDesc('id')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items()]);
+    }
+
+    public function ssrdStore(Request $request): JsonResponse
+    {
+        $data = $request->validate(['nomor' => ['required', 'string', 'exists:skrd,no_skrd']]);
+        return response()->json(['success' => true, 'data' => $this->retribusi->recordSsrd(array_merge($request->all(), $data), $request->user()->username)], 201);
+    }
+
+    // === Realisasi STS ===
+    public function stsIndex(): JsonResponse
+    {
+        $rows = Hsts::with('details')->orderByDesc('tglsts')->paginate(25);
+        return response()->json(['success' => true, 'data' => $rows->items()]);
+    }
+
+    public function stsStore(Request $request): JsonResponse
+    {
+        $sts = $this->stsService->createSts($request->all());
+        return response()->json(['success' => true, 'data' => $sts], 201);
+    }
+
+    public function stsDestroy(Request $request): JsonResponse
+    {
+        $this->stsService->deleteSts((string) $request->input('nosts', ''));
+        return response()->json(['success' => true, 'message' => 'STS dihapus.']);
+    }
+
+    // === Laporan ===
+    public function reportShow(Request $request, string $slug): JsonResponse
+    {
+        return response()->json([
+            'success' => true,
+            'message' => 'Data laporan.',
+            'data' => $this->reports->build($slug, $request->all()),
+        ]);
+    }
+}

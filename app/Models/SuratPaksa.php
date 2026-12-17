@@ -1,0 +1,14 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+
+class SuratPaksa extends Model
+{
+    protected $table = 'surat_paksa';
+    protected $primaryKey = 'id_surat_paksa';
+    public const CREATED_AT = 'created';
+    public const UPDATED_AT = 'modified';
+    protected $guarded = ['id_surat_paksa'];
+}
